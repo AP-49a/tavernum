@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import { MotionConfig } from 'framer-motion'
-import { Brand, Cta, Eyebrow } from './components/Shared'
+import { Brand, Cta, Eyebrow } from '@tavernum/ui/components'
+import { accountUrl } from './account-links'
+import { AccountCta } from './components/AccountCta'
 import Home from './pages/Home'
-import Auth from './pages/Auth'
 
 const navigation = [['Product', '/#product'], ['Solutions', '/#solutions'], ['Pricing', '/#pricing'], ['About', '/#about']]
 
@@ -23,9 +24,9 @@ function Navigation() {
       <Link to="/" aria-label="Tavernum home" onClick={() => setMenu(false)}><Brand /></Link>
       <nav id="main-nav" className={menu ? 'nav-links nav-open' : 'nav-links'} aria-label="Main" onKeyDown={event => { if (event.key === 'Escape') { setMenu(false); document.getElementById('mobile-menu')?.focus() } }}>
         {navigation.map(([label, href]) => <Link to={href} key={label} onClick={() => setMenu(false)}>{label}</Link>)}
-        <div className="mobile-actions"><Link to="/login">Log in</Link><Cta /></div>
+        <div className="mobile-actions"><a href={accountUrl('/login')}>Log in</a><AccountCta /></div>
       </nav>
-      <div className="nav-actions"><Link to="/login">Log in</Link><Cta /></div>
+      <div className="nav-actions"><a href={accountUrl('/login')}>Log in</a><AccountCta /></div>
       <button className="menu-toggle" id="mobile-menu" type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? <X size={23} /> : <Menu size={23} />}</button>
     </div>
   </header>
@@ -60,7 +61,7 @@ function Information({ page }: { page?: keyof typeof information }) {
 function RouteEffects() {
   const { pathname, hash, key } = useLocation()
   useEffect(() => {
-    const labels: Record<string, string> = { '/login': 'Log in', '/register': 'Register', '/forgot-password': 'Reset password', '/onboarding': 'Workspace setup', '/contact': 'Contact', '/privacy': 'Privacy policy', '/terms': 'Terms of service' }
+    const labels: Record<string, string> = { '/contact': 'Contact', '/privacy': 'Privacy policy', '/terms': 'Terms of service' }
     document.title = pathname === '/' ? 'Tavernum — Where work comes together' : (labels[pathname] ?? 'Page not found') + ' | Tavernum'
   }, [pathname])
   useEffect(() => {
@@ -71,22 +72,28 @@ function RouteEffects() {
   return null
 }
 
+const legacyAccountPaths = ['/login', '/register', '/forgot-password', '/onboarding']
+
+function AccountRedirect({ path }: { path: string }) {
+  const { search, hash } = useLocation()
+  const destination = accountUrl(path + search + hash)
+  useEffect(() => { window.location.replace(destination) }, [destination])
+  return <section className="section info-page"><div className="wrap"><h1>Continue to Tavernum.</h1><Cta to={destination} reloadDocument>Open the workspace app</Cta></div></section>
+}
+
 function AppRoutes() {
   const { pathname } = useLocation()
-  const isAuth = ['/login', '/register', '/forgot-password', '/onboarding'].includes(pathname)
+  const isAccountRedirect = legacyAccountPaths.includes(pathname.toLowerCase().replace(/\/+$/, ''))
   return <>
     <a className="skip-link" href="#main-content">Skip to content</a><RouteEffects />
-    {!isAuth && <Navigation />}
+    {!isAccountRedirect && <Navigation />}
     <main id="main-content" tabIndex={-1}><Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Auth key="login" mode="login" />} />
-      <Route path="/register" element={<Auth key="register" mode="register" />} />
-      <Route path="/forgot-password" element={<Auth key="forgot" mode="forgot" />} />
-      <Route path="/onboarding" element={<Auth key="onboarding" mode="onboarding" />} />
+      {legacyAccountPaths.map(path => <Route key={path} path={path} element={<AccountRedirect path={path} />} />)}
       {(Object.keys(information) as (keyof typeof information)[]).map(page => <Route key={page} path={page} element={<Information page={page} />} />)}
       <Route path="*" element={<Information />} />
     </Routes></main>
-    {!isAuth && <Footer />}
+    {!isAccountRedirect && <Footer />}
   </>
 }
 

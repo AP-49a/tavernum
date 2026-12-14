@@ -6,10 +6,12 @@ import {
   ArrowDown, ArrowDownRight, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, ChartNoAxesCombined,
   Check, ClipboardCheck, Clock3, Coffee, Dumbbell, GraduationCap, Layers3, Minus, Palette, Plus, Store, Users, Wallet,
 } from 'lucide-react'
-import { ApprovedNotice, AttendanceChart, Dashboard, Directory, Leave, Payroll, Schedule, views } from '../components/Dashboard'
-import type { View } from '../components/Dashboard'
-import { Brand, Cta, Eyebrow, Reveal } from '../components/Shared'
-import { faq, plans } from '../data/marketing'
+import { ApprovedNotice, AttendanceChart, Dashboard, Directory, Leave, Payroll, Schedule, views } from '@tavernum/ui/dashboard'
+import type { View } from '@tavernum/ui/dashboard'
+import { Brand, Eyebrow, Reveal } from '@tavernum/ui/components'
+import { plans } from '@tavernum/ui/demo-plans'
+import { AccountCta } from '../components/AccountCta'
+import { faq } from '../data/marketing'
 
 const featureIds = ['people', 'attendance', 'scheduling', 'leave', 'payroll', 'insights']
 
@@ -46,7 +48,7 @@ function Hero() {
         <motion.h1 id="hero-title" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.07 }}>Your people.<br />Your operations.<br /><em>One place.</em></motion.h1>
         <motion.div initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }}>
           <p className="hero-description">Manage your employees, track attendance, organize shifts and simplify payroll — all from one unified workspace.</p>
-          <div className="hero-actions"><Cta /><Link className="button button-outline" to="/#platform">Explore platform <ArrowDownRight size={17} /></Link></div>
+          <div className="hero-actions"><AccountCta /><Link className="button button-outline" to="/#platform">Explore platform <ArrowDownRight size={17} /></Link></div>
         </motion.div>
       </div>
       <motion.div className="hero-stage" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.55 }}>
@@ -131,7 +133,7 @@ function Pricing() {
       <h3>{plan.name}</h3><p>{plan.description}</p>
       <div className="price"><strong>{format.format(annual ? plan.annual : plan.monthly)}</strong><span> / month</span></div>
       <small>{annual ? format.format(plan.annual * 12) + ' billed annually' : 'Billed monthly'} · Illustrative</small>
-      <Cta to={'/register?plan=' + plan.name}>Choose {plan.name}</Cta>
+      <AccountCta plan={plan.name}>Choose {plan.name}</AccountCta>
       <ul>{plan.features.map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul>
     </article>)}</div>
   </div></section>
@@ -152,6 +154,6 @@ function Faq() {
 export default function Home() {
   return <>
     <Hero /><Problem /><Features /><ProductExperience /><HowItWorks /><Solutions /><Pricing /><Faq />
-    <section className="final-section"><div className="wrap"><div className="final-cta"><div className="cta-geometry" aria-hidden="true"><ArrowLeftRight /></div><Reveal><Eyebrow>Where work comes together</Eyebrow><h2>Bring your workforce together.</h2><p>Spend less time managing operations and more time growing your business.</p><Cta>Get started with Tavernum</Cta></Reveal><a href="#top" aria-label="Back to top" className="back-top"><ArrowDown size={20} /></a></div></div></section>
+    <section className="final-section"><div className="wrap"><div className="final-cta"><div className="cta-geometry" aria-hidden="true"><ArrowLeftRight /></div><Reveal><Eyebrow>Where work comes together</Eyebrow><h2>Bring your workforce together.</h2><p>Spend less time managing operations and more time growing your business.</p><AccountCta>Get started with Tavernum</AccountCta></Reveal><a href="#top" aria-label="Back to top" className="back-top"><ArrowDown size={20} /></a></div></div></section>
   </>
 }

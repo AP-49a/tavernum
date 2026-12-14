@@ -1,0 +1,8 @@
+packages:
+  - landing-page
+  - frontend
+  - backend
+  - packages/*
+# Keep the existing Vite version during the npm lockfile import.
+minimumReleaseAgeExclude:
+  - vite@8.4.3

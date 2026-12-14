@@ -7,8 +7,8 @@ export function Brand({ iconOnly = false }: { iconOnly?: boolean }) {
   return <span className="brand"><span className="brand-mark"><Asterisk size={24} strokeWidth={3} /></span>{!iconOnly && <span>Tavernum<span className="brand-dot">.</span></span>}</span>
 }
 
-export function Cta({ children = 'Get started', to = '/register', className = '' }: { children?: ReactNode; to?: string; className?: string }) {
-  return <Link className={'button button-primary ' + className} to={to}>{children}<ArrowRight size={17} aria-hidden="true" /></Link>
+export function Cta({ children = 'Get started', to, reloadDocument = false }: { children?: ReactNode; to: string; reloadDocument?: boolean }) {
+  return <Link className="button button-primary" to={to} reloadDocument={reloadDocument}>{children}<ArrowRight size={17} aria-hidden="true" /></Link>
 }
 
 export function Reveal({ children, className = '' }: { children: ReactNode; className?: string }) {

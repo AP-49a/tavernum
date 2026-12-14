@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Dashboard } from '../components/Dashboard'
-import { Brand, Cta, Eyebrow } from '../components/Shared'
-import { plans } from '../data/marketing'
+import { Dashboard } from '@tavernum/ui/dashboard'
+import { Brand, Cta, Eyebrow } from '@tavernum/ui/components'
+import { plans } from '@tavernum/ui/demo-plans'
+import { marketingUrl } from '../../marketing-links'
 
 type Mode = 'login' | 'register' | 'forgot' | 'onboarding'
 type Field = { name: string; label: string; type?: string; autocomplete?: string; options?: string[] }
@@ -59,14 +60,14 @@ export default function Auth({ mode }: { mode: Mode }) {
 
   return <div className="auth-layout">
     <section className="auth-main">
-      <Link className="auth-brand" to="/" aria-label="Tavernum home"><Brand /></Link>
+      <a className="auth-brand" href={marketingUrl('/')} aria-label="Tavernum home"><Brand /></a>
       <div className="auth-content">
-        <Link className="text-link auth-back" to={mode === 'forgot' ? '/login' : '/'}><ArrowLeft size={15} />{mode === 'forgot' ? 'Back to log in' : 'Back to Tavernum'}</Link>
+        <Link className="text-link auth-back" to={mode === 'forgot' ? '/login' : marketingUrl('/')} reloadDocument={mode !== 'forgot'}><ArrowLeft size={15} />{mode === 'forgot' ? 'Back to log in' : 'Back to Tavernum'}</Link>
         <Eyebrow>{mode === 'register' ? 'Step 1 of 2 · Your business' : mode === 'onboarding' ? 'Step 2 of 2 · Workspace setup' : 'Tavernum workspace'}</Eyebrow>
         <h1>{title}</h1><p>{description}</p>
         <p className="form-note">Demo only. Use sample details.</p>
         {plan && mode === 'register' && <p className="form-note">Selected plan · {plan.name} (illustrative)</p>}
-        {done ? <div className="form-success" tabIndex={-1} role="status" ref={doneRef}><CheckCircle2 size={26} /><h2>{result}</h2><p>{mode === 'forgot' ? 'This demo did not send an email.' : 'Explore the sample workspace to see the tools available in this preview.'}</p><Cta to={mode === 'forgot' ? '/login' : '/#platform'}>{mode === 'forgot' ? 'Back to log in' : 'Explore the workspace'}</Cta></div> :
+        {done ? <div className="form-success" tabIndex={-1} role="status" ref={doneRef}><CheckCircle2 size={26} /><h2>{result}</h2><p>{mode === 'forgot' ? 'This demo did not send an email.' : 'Explore the sample workspace to see the tools available in this preview.'}</p><Cta to={mode === 'forgot' ? '/login' : marketingUrl('/#platform')} reloadDocument={mode !== 'forgot'}>{mode === 'forgot' ? 'Back to log in' : 'Explore the workspace'}</Cta></div> :
           <form noValidate onSubmit={submit}>
             <div className={'form-fields ' + (mode === 'register' ? 'form-fields-register' : '')}>
               {fields.map(field => {

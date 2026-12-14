@@ -1,0 +1,26 @@
+{
+  "name": "@tavernum/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./components": "./src/components/Shared.tsx",
+    "./dashboard": "./src/components/Dashboard.tsx",
+    "./demo-plans": "./src/data/plans.ts",
+    "./theme.css": "./src/theme.css"
+  },
+  "dependencies": {
+    "lucide-react": "^1.91.0",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "peerDependencies": {
+    "framer-motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3"
+  }
+}

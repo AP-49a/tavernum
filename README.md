@@ -12,35 +12,57 @@ This repository contains a frontend prototype with a responsive marketing site, 
 
 The previews use mock records and frontend validation. Use sample details in the forms. Live authentication, data storage, employee access, billing, and payroll processing are outside this preview.
 
-| Route | What to explore |
-| --- | --- |
-| `/` | Marketing site, industry examples, pricing, and FAQs |
-| `/#platform` | Interactive business dashboard preview |
-| `/login` | Demo sign-in form |
-| `/register` | Demo business registration |
-| `/forgot-password` | Demo password reset request |
-| `/onboarding` | Demo workspace setup |
-| `/contact`, `/privacy`, `/terms` | Public information pages for the preview |
+## Default technical architecture
+
+The [technical architecture document](docs/Tavernum_Tech_Stack.md) defines the stack for ongoing development. The target is a strict TypeScript pnpm workspace with separate `landing-page/`, `frontend/`, and `backend/` applications. The web apps use React, Vite, React Router, and Tailwind CSS. The backend uses NestJS with the Express adapter, a versioned REST API with OpenAPI documentation, PostgreSQL, and Prisma.
+
+`landing-page/` hosts the public site and product tour. `frontend/` hosts the demo account and onboarding flows. Both apps use the same brand styles, product preview, and illustrative plan data from `packages/ui/`.
+
+## Preview routes
+
+| App | Route | What to explore |
+| --- | --- | --- |
+| Landing page | `/` | Marketing site, industry examples, pricing, and FAQs |
+| Landing page | `/#platform` | Interactive business dashboard preview |
+| Landing page | `/contact`, `/privacy`, `/terms` | Public information pages for the preview |
+| Frontend | `/login` | Demo sign-in form |
+| Frontend | `/register` | Demo business registration |
+| Frontend | `/forgot-password` | Demo password reset request |
+| Frontend | `/onboarding` | Demo workspace setup |
+
+Existing account URLs on the landing page redirect to the corresponding frontend routes. Pricing links carry the selected plan into registration.
 
 ## Run locally
 
-Use Node.js 20.19+ from the Node 20 line or Node.js 22.12+, with npm. The frontend runs without environment variables or a database.
+Use Node.js 22.13 or newer and pnpm 11.25.0, pinned in the root `package.json`. Both apps run locally without environment variables or a database.
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-Open the local URL printed by Vite, usually [http://localhost:5173](http://localhost:5173/).
+`pnpm dev` starts the [landing page](http://localhost:5173/) on port 5173 and the [frontend](http://localhost:5174/) on port 5174. To run one app from the repository root, use `pnpm --filter @tavernum/landing-page dev` or `pnpm --filter @tavernum/frontend dev`.
 
-Build and preview the production output locally.
+Type-check and build both apps. Stop the dev servers before running the production preview, which uses the same ports.
 
 ```sh
-npm run build
-npm run preview
+pnpm typecheck
+pnpm build
+pnpm preview
 ```
 
-The build type-checks the app and writes the production assets to `dist/`.
+The build writes to `landing-page/dist/` and `frontend/dist/`. Run `pnpm --filter @tavernum/landing-page build` or `pnpm --filter @tavernum/frontend build` to build one app.
+
+### Deploy the two apps
+
+Set these public origin variables at build time when using hosts other than the local defaults.
+
+| App | Variable | Local default |
+| --- | --- | --- |
+| `landing-page` | `VITE_APP_URL` | `http://localhost:5174` |
+| `frontend` | `VITE_MARKETING_URL` | `http://localhost:5173` |
+
+The app directories each include an `.env.example`. Publish each app’s `dist/` directory to its own origin and configure its host to serve `index.html` for client-side routes such as `/contact` and `/register`.
 
 ## Codebase
 
@@ -48,12 +70,11 @@ The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, Framer Mo
 
 | Location | Contents |
 | --- | --- |
-| [`src/App.tsx`](src/App.tsx) | Routes, navigation, footer, and public information pages |
-| [`src/pages/`](src/pages/) | Marketing page and demo account flows |
-| [`src/components/`](src/components/) | Shared interface elements, dashboard previews, and charts |
-| [`src/data/demo.ts`](src/data/demo.ts) | Sample workforce records and metrics |
-| [`src/data/marketing.ts`](src/data/marketing.ts) | Illustrative plans, prices, and FAQs |
-| [`src/theme.css`](src/theme.css) | Brand tokens, typography, and responsive styles |
+| [`pnpm-workspace.yaml`](pnpm-workspace.yaml) | Workspace package locations |
+| [`landing-page/src/App.tsx`](landing-page/src/App.tsx) | Routes, navigation, footer, and public information pages |
+| [`landing-page/src/pages/`](landing-page/src/pages/) | Public marketing page and interactive product tour |
+| [`frontend/src/features/auth/`](frontend/src/features/auth/) | Demo login, registration, password reset, and onboarding |
+| [`packages/ui/src/`](packages/ui/src/) | Shared brand styles, components, and illustrative workforce and plan data |
 
 ## Planned product
 
@@ -72,9 +93,9 @@ The proposed product has four roles. Business owners configure their workspace a
 
 ## Roadmap
 
-1. **Core product.** Add authenticated business workspaces with organization-level data isolation and role-based permissions. The proposed backend uses Node.js, Express, PostgreSQL, and Prisma.
+1. **Core product.** Add the API to the pnpm workspace and connect the frontend to authenticated workspaces with organization-level data isolation and role-based permissions.
 2. **MVP workflows.** Connect the business dashboard and employee portal to employee records, attendance, scheduling, leave, basic salary calculations, notifications, and reports.
 3. **Pilot.** Test the workflows with local businesses and validate demand, usability, pricing, and employee limits before launching subscriptions.
 4. **Expansion.** Evaluate advanced payroll, recruitment, multi-location operations, integrations, and native mobile apps after the core workflows are established.
 
-Architecture, subscription plans, and employee limits are preliminary. Security implementation and statutory payroll requirements still need validation before a commercial launch.
+Subscription plans and employee limits are preliminary. Security implementation and statutory payroll requirements still need validation before a commercial launch.
