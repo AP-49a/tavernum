@@ -12,6 +12,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Link } from 'react-router-dom'
 import { PageHeading, Panel, QueryState, Status, Empty, ActionLink } from '../../components/ui'
 import { useMember, workspacePath } from '../../layouts/Shell'
+import { demoEnabled } from '../../services/mode'
 import { useSummary } from '../../services/queries'
 import { currentWorkDate, formatDate, formatPeriod, money } from '../../utils/format'
 import { can } from '../../utils/permissions'
@@ -82,7 +83,11 @@ export default function DashboardPage() {
     <>
       <PageHeading
         title="Workforce overview"
-        description="See attendance, schedules and requests across your workspace."
+        description={
+          demoEnabled
+            ? 'See attendance, schedules and requests across your workspace.'
+            : 'See your team and get to the records you manage.'
+        }
         actions={
           <>
             <span className="context-date">
@@ -105,6 +110,46 @@ export default function DashboardPage() {
       />
       <QueryState query={summary}>
         {(data) => {
+          if (!demoEnabled)
+            return (
+              <div className="dashboard-grid">
+                <Panel
+                  title="People"
+                  detail="Active employee records in this workspace"
+                  action={<ActionLink to={path('employees')}>Employees</ActionLink>}
+                >
+                  <div className="pay-snapshot">
+                    <strong>{data.people}</strong>
+                  </div>
+                </Panel>
+                <Panel
+                  title="Departments"
+                  detail="Active employees by department"
+                  action={<ActionLink to={path('departments')}>Departments</ActionLink>}
+                >
+                  <div className="dashboard-list">
+                    {data.departments.map((department) => (
+                      <div key={department.name}>
+                        <strong>{department.name}</strong>
+                        <span>{department.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+                {data.holidays.length > 0 && (
+                  <Panel title="Upcoming holidays">
+                    <div className="dashboard-list">
+                      {data.holidays.map((holiday) => (
+                        <div key={holiday.id}>
+                          <strong>{holiday.title}</strong>
+                          <span>{formatDate(holiday.date)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </Panel>
+                )}
+              </div>
+            )
           const metrics = [
             {
               name: 'Active employees',

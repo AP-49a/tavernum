@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, clearCsrfToken } from './api-client'
 import type {
+  Employee,
   ListFilters,
   ListResult,
   Organization,
@@ -76,6 +77,14 @@ export function useResource<K extends Resource>(orgId: string, resource: K, filt
         tenantPath(orgId) + '/' + resource + (search.size ? '?' + search : ''),
         { signal },
       ),
+  })
+}
+
+export function useEmployee(orgId: string, employeeId: string) {
+  return useQuery({
+    queryKey: [...tenantKey(orgId), 'employee', employeeId],
+    queryFn: ({ signal }) =>
+      api<Employee>(tenantPath(orgId) + '/employees/' + encodeURIComponent(employeeId), { signal }),
   })
 }
 

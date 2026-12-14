@@ -8,6 +8,7 @@ import { AdminLayout, EmployeeLayout, useMember, WorkspaceLayout, workspacePath 
 import { can } from '../utils/permissions'
 import { AuthGuard, GuestGuard, MembershipGuard, PageMessage, sessionHome } from './guards'
 import { queryClient } from './query-client'
+import { demoEnabled } from '../services/mode'
 
 const Auth = lazy(() => import('../features/auth/Auth'))
 const Onboarding = lazy(() =>
@@ -134,14 +135,18 @@ function AppRouter() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="employees/*" element={<Employees />} />
               <Route path="departments/*" element={<Departments />} />
-              <Route path="attendance/*" element={<Attendance />} />
-              <Route path="shifts/*" element={<Shifts />} />
-              <Route path="leave/*" element={<Leave />} />
-              <Route path="payroll/*" element={<PayrollGate />} />
-              <Route path="reports/*" element={<Reports />} />
-              <Route path="notifications" element={<Notifications />} />
-              <Route path="settings/*" element={<Settings />} />
-              <Route path="help" element={<Help />} />
+              {demoEnabled && (
+                <>
+                  <Route path="attendance/*" element={<Attendance />} />
+                  <Route path="shifts/*" element={<Shifts />} />
+                  <Route path="leave/*" element={<Leave />} />
+                  <Route path="payroll/*" element={<PayrollGate />} />
+                  <Route path="reports/*" element={<Reports />} />
+                  <Route path="notifications" element={<Notifications />} />
+                  <Route path="settings/*" element={<Settings />} />
+                  <Route path="help" element={<Help />} />
+                </>
+              )}
               <Route
                 path="*"
                 element={

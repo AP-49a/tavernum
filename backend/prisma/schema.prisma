@@ -1,0 +1,140 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  owner
+  manager
+  employee
+}
+
+enum EmployeeStatus {
+  Active
+  Archived
+  Invited
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  sessions     Session[]
+  memberships  Membership[]
+  auditEvents  AuditEvent[]
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Organization {
+  id               String       @id @default(cuid())
+  name             String
+  industry         String
+  size             String
+  city             String       @default("")
+  timezone         String       @default("Asia/Kolkata")
+  workingDays      String[]     @default(["Mon", "Tue", "Wed", "Thu", "Fri"])
+  start            String       @default("09:00")
+  end              String       @default("17:30")
+  leavePolicy      String       @default("")
+  attendancePolicy String       @default("")
+  onboardedAt      DateTime?    @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  memberships      Membership[]
+  departments      Department[]
+  employees        Employee[]
+  holidays         Holiday[]
+  auditEvents      AuditEvent[]
+}
+
+model Membership {
+  userId         String
+  organizationId String
+  role           Role
+  employeeId     String?
+  departmentId   String?
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee?    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Restrict)
+  department     Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([userId, organizationId])
+  @@index([organizationId])
+  @@index([organizationId, employeeId])
+  @@index([organizationId, departmentId])
+}
+
+model Department {
+  id              String       @id @default(cuid())
+  organizationId  String
+  name            String
+  manager         String       @default("")
+  description     String       @default("")
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees       Employee[]
+  memberships     Membership[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model Employee {
+  id             String         @id @default(cuid())
+  organizationId String
+  departmentId   String
+  code           String
+  name           String
+  email          String
+  designation    String
+  status         EmployeeStatus @default(Active)
+  joined         DateTime       @db.Date
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department     @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  memberships    Membership[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@unique([organizationId, email])
+  @@index([organizationId, departmentId, status])
+  @@index([organizationId, name, id])
+}
+
+model Holiday {
+  id             String       @id @default(cuid())
+  organizationId String
+  title          String
+  date           DateTime     @db.Date
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, date])
+}
+
+model AuditEvent {
+  id             String        @id @default(cuid())
+  actorId        String?
+  organizationId String?
+  action         String
+  subjectId      String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  actor          User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorId, createdAt])
+}

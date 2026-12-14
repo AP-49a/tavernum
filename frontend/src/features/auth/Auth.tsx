@@ -11,6 +11,7 @@ import { useAccountAction } from '../../services/queries'
 import { messageFor } from '../../services/api-client'
 import { sessionHome } from '../../app/guards'
 import { authSchema, type AuthMode } from './schema'
+import { demoEnabled } from '../../services/mode'
 
 type Field = { name: string; label: string; type?: string; autocomplete?: string; options?: string[] }
 const email: Field = { name: 'email', label: 'Work email', type: 'email', autocomplete: 'email' }
@@ -84,7 +85,6 @@ const content: Record<
   },
 }
 
-export const demoEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS === 'true'
 const demoRoles = [
   ['Workspace owner', 'owner'],
   ['Manager', 'manager'],
@@ -150,7 +150,12 @@ export default function Auth({ mode }: { mode: AuthMode }) {
       {plan && mode === 'register' && (
         <p className="form-note">Selected plan · {plan.name} (illustrative)</p>
       )}
-      {mutation.data?.message ? (
+      {!demoEnabled && mode !== 'login' && mode !== 'register' ? (
+        <Feedback>
+          Email recovery and invitations are available in the development demo. This workspace connection
+          supports registration and sign-in.
+        </Feedback>
+      ) : mutation.data?.message ? (
         <div className="form-success" tabIndex={-1} role="status" ref={done}>
           <CheckCircle2 size={26} />
           <h2>{mutation.data.message}</h2>
@@ -221,7 +226,7 @@ export default function Auth({ mode }: { mode: AuthMode }) {
               )
             })}
           </div>
-          {mode === 'login' && (
+          {mode === 'login' && demoEnabled && (
             <Link className="form-forgot" to="/forgot-password">
               Forgot password?
             </Link>

@@ -492,6 +492,14 @@ export const handlers = [
     } else return fail(422, 'Choose check-in or check-out.')
     return ok(entry)
   }),
+  http.get(route('/organizations/:org/employees/:employeeId'), ({ params }) => {
+    const access = authorize(String(params.org))
+    if (access instanceof HttpResponse) return access
+    const employee = visible('employees', access.member, access.data).find(
+      (item) => item.id === params.employeeId,
+    )
+    return employee ? ok(employee) : missing()
+  }),
   http.get(route('/organizations/:org/:resource'), async ({ params, request }) => {
     await delay(135)
     const access = authorize(String(params.org))

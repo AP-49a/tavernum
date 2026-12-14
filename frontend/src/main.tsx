@@ -5,11 +5,12 @@ import '@fontsource-variable/manrope'
 import './theme.css'
 import './styles/workspace.css'
 import App from './app/App'
+import { demoEnabled } from './services/mode'
 
 const root = createRoot(document.getElementById('root')!)
 
 async function start() {
-  if (import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS === 'true') {
+  if (import.meta.env.DEV && demoEnabled) {
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledRequest: 'bypass', serviceWorker: { url: '/mockServiceWorker.js' } })
   }

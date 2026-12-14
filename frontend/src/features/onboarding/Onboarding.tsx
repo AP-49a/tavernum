@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AuthLayout } from '../../layouts/AuthLayout'
-import { PageHeading } from '../../components/ui'
+import { PageHeading, QueryState } from '../../components/ui'
 import { Editor, type Field, type FormValues } from '../../components/Editor'
-import { useAccountAction, tenantKey, tenantPath } from '../../services/queries'
-import type { Membership } from '../../services/contracts'
+import { useAccountAction, useOrganization, tenantKey, tenantPath } from '../../services/queries'
+import type { Membership, Organization } from '../../services/contracts'
 import { messageFor } from '../../services/api-client'
 import { membershipHome } from '../../utils/permissions'
+
+import { demoEnabled } from '../../services/mode'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const daysOptions = [
@@ -57,8 +59,10 @@ const stages: { title: string; description: string; fields: Field[] }[] = [
     fields: [{ name: 'department', label: 'Department name' }],
   },
   {
-    title: 'Invite a teammate',
-    description: 'Add an optional sample invitation, or finish without inviting anyone.',
+    title: demoEnabled ? 'Invite a teammate' : 'Add a pending employee',
+    description: demoEnabled
+      ? 'Add an optional sample invitation, or finish without inviting anyone.'
+      : 'Save an optional pending employee record. The workspace will not send an email.',
     fields: [{ name: 'inviteEmail', label: 'Work email', type: 'email', optional: true }],
   },
 ]
@@ -87,14 +91,24 @@ export function WorkspacePicker({ memberships }: { memberships: Membership[] }) 
 }
 
 export function Onboarding({ member }: { member: Membership }) {
+  const organization = useOrganization(member.organizationId)
+  return (
+    <QueryState query={organization}>
+      {(draft) => <SetupForm member={member} draft={draft} />}
+    </QueryState>
+  )
+}
+
+function SetupForm({ member, draft }: { member: Membership; draft: Organization }) {
   const [step, setStep] = useState(0)
   const [values, update] = useState<FormValues>({
-    name: member.organization,
-    industry: 'Retail & services',
-    timezone: 'Asia/Kolkata',
-    days: daysOptions[0].value,
-    start: '09:00',
-    end: '17:30',
+    name: draft.name,
+    industry: draft.industry,
+    city: draft.city,
+    timezone: draft.timezone,
+    days: draft.workingDays.join(','),
+    start: draft.start,
+    end: draft.end,
   })
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -110,8 +124,9 @@ export function Onboarding({ member }: { member: Membership }) {
       return
     }
     if (action.isPending) return
+    const { days, ...profile } = next
     action.mutate(
-      { ...next, workingDays: next.days.split(',') },
+      { ...profile, workingDays: days.split(',') },
       {
         onSuccess: ({ session }) => {
           const completed = session?.memberships.find(
@@ -167,7 +182,7 @@ export function Onboarding({ member }: { member: Membership }) {
             disabled={action.isPending}
             onClick={() => submit({ inviteEmail: '' })}
           >
-            Skip invitation
+            {demoEnabled ? 'Skip invitation' : 'Skip pending employee'}
           </button>
         )}
       </div>

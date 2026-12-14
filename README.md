@@ -8,9 +8,9 @@ The goal is to make everyday people operations easier for teams that currently r
 
 ## Current preview
 
-This repository contains a responsive marketing site and a separate workforce frontend. The development demo includes owner and manager workspaces, an employee portal, platform administration, and account onboarding. The public product tour includes a searchable employee directory, attendance charts, a shift calendar, and a sample payroll breakdown.
+This repository contains a public marketing site, a workforce frontend, and a NestJS API. The connected app covers owner registration, sign-in, workspace onboarding, departments, and employee records backed by PostgreSQL.
 
-The previews use mock records and frontend validation. Use sample details in the forms. Live authentication, data storage, employee access, billing, and payroll processing are outside this preview.
+The development demo also covers attendance, scheduling, leave, illustrative payroll, the employee portal, and platform administration. These workflows use sample records.
 
 ## Default technical architecture
 
@@ -25,28 +25,34 @@ The [technical architecture document](docs/Tavernum_Tech_Stack.md) defines the s
 | Landing page | `/` | Marketing site, industry examples, pricing, and FAQs |
 | Landing page | `/#platform` | Interactive business dashboard preview |
 | Landing page | `/contact`, `/privacy`, `/terms` | Public information pages for the preview |
-| Frontend | `/login` | Demo sign-in form |
-| Frontend | `/register` | Demo business registration |
+| Frontend | `/login` | Sign in |
+| Frontend | `/register` | Create a business account |
 | Frontend | `/forgot-password` | Demo password reset request |
-| Frontend | `/onboarding` | Demo workspace setup |
+| Frontend | `/onboarding/:organizationId` | Workspace setup |
 | Frontend | `/workspace/:organizationId/dashboard` | Owner and manager workspace |
-| Frontend | `/employee/dashboard` | Employee portal |
-| Frontend | `/admin/dashboard` | Platform administration |
+| Frontend | `/employee/dashboard` | Employee portal demo |
+| Frontend | `/admin/dashboard` | Platform administration demo |
 
 Existing account URLs on the landing page redirect to the corresponding frontend routes. Pricing links carry the selected plan into registration.
 
 ## Run locally
 
-Use Node.js 22.13 or newer and pnpm 11.25.0, pinned in the root `package.json`. To use the workforce demo, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_ENABLE_MOCKS=true`. Production builds require a connected API for signed-in workflows.
+Use Node.js 22.13 or newer, pnpm 11.25.0, and Docker with Compose. With Docker running, start the connected app from PowerShell.
 
-```sh
+```powershell
 pnpm install --frozen-lockfile
+docker compose up -d --wait db
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+pnpm --filter @tavernum/backend db:deploy
+$env:VITE_ENABLE_MOCKS = 'false'
 pnpm dev
 ```
 
-`pnpm dev` starts the [landing page](http://localhost:5173/) on port 5173 and the [frontend](http://localhost:5174/) on port 5174. To run one app from the repository root, use `pnpm --filter @tavernum/landing-page dev` or `pnpm --filter @tavernum/frontend dev`.
+`pnpm dev` starts the [landing page](http://localhost:5173/), [workforce app](http://localhost:5174/register), and [API](http://127.0.0.1:3000/api/v1/health). See the [backend README](backend/README.md) for independent startup, container options, and live tests.
 
-Type-check and build both apps. Stop the dev servers before running the production preview, which uses the same ports.
+To run the sample-data demo, set `$env:VITE_ENABLE_MOCKS = 'true'` and run `pnpm dev:web`. The two web apps run without PostgreSQL in this mode.
+
+Type-check and build all applications. Stop the web dev servers before running the production web preview, which uses the same ports.
 
 ```sh
 pnpm typecheck
@@ -54,7 +60,7 @@ pnpm build
 pnpm preview
 ```
 
-The build writes to `landing-page/dist/` and `frontend/dist/`. Run `pnpm --filter @tavernum/landing-page build` or `pnpm --filter @tavernum/frontend build` to build one app.
+The apps build into their own `dist/` directories. To build one app, run `pnpm --filter @tavernum/landing-page build`, `pnpm --filter @tavernum/frontend build`, or `pnpm --filter @tavernum/backend build`.
 
 ### Deploy the two apps
 
@@ -77,7 +83,8 @@ The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, Framer Mo
 | [`pnpm-workspace.yaml`](pnpm-workspace.yaml) | Workspace package locations |
 | [`landing-page/src/App.tsx`](landing-page/src/App.tsx) | Routes, navigation, footer, and public information pages |
 | [`landing-page/src/pages/`](landing-page/src/pages/) | Public marketing page and interactive product tour |
-| [`frontend/src/features/auth/`](frontend/src/features/auth/) | Demo login, registration, password reset, and onboarding |
+| [`frontend/src/features/auth/`](frontend/src/features/auth/) | Sign-in, registration, and demo email recovery |
+| [`backend/src/`](backend/src/) | NestJS modules for sessions, workspaces, and employee management |
 | [`packages/ui/src/`](packages/ui/src/) | Shared brand styles, components, and illustrative workforce and plan data |
 
 ## Planned product

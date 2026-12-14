@@ -8,13 +8,16 @@ Use Node.js 22.13+ and the pnpm version pinned at the repository root.
 
 1. Run `pnpm install --frozen-lockfile` from the root.
 2. Copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_ENABLE_MOCKS=true` for the local demo.
-3. Run `pnpm --filter @tavernum/frontend dev`. The root `pnpm dev` starts both web apps.
+3. Run `pnpm --filter @tavernum/frontend dev`, or run `pnpm dev:web` from the root to start both web apps.
 
-| Variable             | Default                 | Purpose                         |
-| -------------------- | ----------------------- | ------------------------------- |
-| `VITE_MARKETING_URL` | `http://localhost:5173` | Public site links               |
-| `VITE_API_URL`       | `/api/v1`               | Versioned API base              |
-| `VITE_ENABLE_MOCKS`  | `false`                 | Enables MSW only in development |
+For persisted registration, sign-in, onboarding, departments, and employees, start the API using the [backend setup guide](../backend/README.md) and set `VITE_ENABLE_MOCKS=false` before starting Vite. The Vite proxy forwards the default `/api/v1` path to the local API.
+
+| Variable               | Default                 | Purpose                         |
+| ---------------------- | ----------------------- | ------------------------------- |
+| `VITE_MARKETING_URL`   | `http://localhost:5173` | Public site links               |
+| `VITE_API_URL`         | `/api/v1`               | Versioned API base              |
+| `BACKEND_PROXY_TARGET` | `http://127.0.0.1:3000` | Local Vite proxy destination    |
+| `VITE_ENABLE_MOCKS`    | `false`                 | Enables MSW only in development |
 
 With mocks enabled, use the demo role buttons on `/login` or sign in with the following accounts. The shared demo password is `Demo12345!`.
 
@@ -43,7 +46,7 @@ Deferred capabilities include multi-location management, tasks, announcements an
 
 ## API integration
 
-The proposed API paths live in [the client and query modules](src/services/). The API client uses credentialed requests and accepts a CSRF token from an `X-CSRF-Token` response header for subsequent mutations. Error states distinguish session expiry, denied access and unavailable records. The mock handlers sit in [src/mocks](src/mocks/) and are never started by a production build. Align the proposed routes, contracts, cookie lifetime, CSRF handling, permissions, date/time semantics, and exports with NestJS before integration. Backend enforcement is required even where the UI hides a route or action.
+The [client and query modules](src/services/) use credentialed requests and accept a CSRF token from an `X-CSRF-Token` response header for subsequent mutations. The connected mode exposes workspace and employee screens supported by the [NestJS API](../backend/README.md). Other workforce modules use the sample-data demo. The handlers in [src/mocks](src/mocks/) run only in mock-enabled development.
 
 The signed-in demo uses resource-specific query keys containing the organization ID. Global UI state is limited to the sidebar preference. Employee, payroll and authentication data stay out of localStorage. The interface displays times in the organization timezone and exchanges money as integer paise. Production hosts should serve `index.html` for frontend routes and route `/api/v1` to the API or set `VITE_API_URL` at build time.
 
@@ -60,4 +63,4 @@ pnpm --filter @tavernum/frontend test:e2e
 pnpm --filter @tavernum/frontend build
 ```
 
-The Playwright suite starts an isolated demo server on port 5184. Set `TAVERNUM_BROWSER_CHANNEL=msedge` to use a locally installed Edge browser. The production build writes to `frontend/dist/`.
+The demo Playwright suite starts an isolated frontend on port 5184. The `test:live` suite uses port 5185 and an isolated API and PostgreSQL instance. See the [backend test setup](../backend/README.md#verify-against-an-isolated-database). Set `TAVERNUM_BROWSER_CHANNEL=msedge` to use a locally installed Edge browser. The production build writes to `frontend/dist/`.

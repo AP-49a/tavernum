@@ -31,6 +31,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } fro
 import { Brand } from '@tavernum/ui/components'
 import type { Membership } from '../services/contracts'
 import { messageFor } from '../services/api-client'
+import { demoEnabled } from '../services/mode'
 import { tenantKey, useResource, useSession, useSignOut } from '../services/queries'
 import { useQueryClient } from '@tanstack/react-query'
 import { Feedback } from '../components/ui'
@@ -172,7 +173,13 @@ function Shell({
   const [drawer, setDrawer] = useState(false)
   const [search, setSearch] = useState('')
   const allGroups =
-    portal === 'workspace' ? workspaceNav : portal === 'employee' ? employeeNav : adminNav
+    portal === 'workspace'
+      ? demoEnabled
+        ? workspaceNav
+        : workspaceNav.slice(0, 2)
+      : portal === 'employee'
+        ? employeeNav
+        : adminNav
   const groups = allGroups
     .map((group) => ({
       ...group,
@@ -276,9 +283,7 @@ function Shell({
         <NavList groups={groups} link={link} />
         <div className="shell-side-footer">
           <span className="shell-env-dot" />
-          {import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS === 'true'
-            ? 'Demo workspace'
-            : 'Tavernum'}
+          {demoEnabled ? 'Demo workspace' : 'Tavernum'}
         </div>
       </aside>
       <div className="shell-body">
@@ -344,7 +349,7 @@ function Shell({
               </div>
             )}
           </form>
-          {member && <TenantNotifications member={member} link={link('notifications')} />}
+          {member && demoEnabled && <TenantNotifications member={member} link={link('notifications')} />}
           <details className="shell-account">
             <summary aria-label="Account menu">
               <span className="app-avatar">{initials}</span>

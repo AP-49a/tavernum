@@ -24,9 +24,10 @@ import {
   Tabs,
 } from '../../components/ui'
 import { useMember, workspacePath } from '../../layouts/Shell'
-import { messageFor } from '../../services/api-client'
+import { ApiError, messageFor } from '../../services/api-client'
+import { demoEnabled } from '../../services/mode'
 import type { Employee, Resource } from '../../services/contracts'
-import { useResource, useResourceWrite } from '../../services/queries'
+import { useEmployee, useResource, useResourceWrite } from '../../services/queries'
 import { downloadCsv } from '../../utils/export'
 import { currentWorkDate, formatDate, formatTime, money } from '../../utils/format'
 import { can } from '../../utils/permissions'
@@ -330,11 +331,13 @@ function EmployeeEditor({ employee }: { employee?: Employee }) {
               {
                 name: 'status',
                 label: 'Employment status',
-                options: ['Active', 'Invited'].map((value) => ({ value, label: value })),
+                options: (employee?.status === 'Archived' ? ['Archived'] : ['Active', 'Invited']).map(
+                  (value) => ({ value, label: value }),
+                ),
               },
             ]
             const initial: FormValues = employee
-              ? { ...employee, status: employee.status === 'Archived' ? 'Active' : employee.status }
+              ? { ...employee }
               : { joined: currentWorkDate(), status: 'Active' }
             const submit = (values: FormValues) =>
               mutation.mutate(
@@ -432,10 +435,9 @@ function EmployeeProfile({ employee, section }: { employee: Employee; section: s
     'Overview',
     'Personal',
     'Employment',
-    'Attendance',
-    'Shifts',
-    'Leave',
-    ...(can(member.role, 'payroll') ? ['Payroll'] : []),
+    ...(demoEnabled
+      ? ['Attendance', 'Shifts', 'Leave', ...(can(member.role, 'payroll') ? ['Payroll'] : [])]
+      : []),
     'Activity',
   ]
   const recordType: Partial<Record<string, Resource>> = {
@@ -551,29 +553,28 @@ function EmployeeProfile({ employee, section }: { employee: Employee; section: s
 
 function EmployeeRecord({ id, section }: { id: string; section: string }) {
   const member = useMember()
-  const query = useResource(member.organizationId, 'employees', { q: id })
+  const query = useEmployee(member.organizationId, id)
+  if (query.error instanceof ApiError && query.error.status === 404)
+    return (
+      <Empty
+        title="Employee not found"
+        detail="The record may be outside your assigned team."
+        action={
+          <Link className="app-button secondary" to={workspacePath(member, 'employees')}>
+            Back to employees
+          </Link>
+        }
+      />
+    )
   return (
     <QueryState query={query}>
-      {({ items }) => {
-        const employee = items.find((person) => person.id === id)
-        if (!employee)
-          return (
-            <Empty
-              title="Employee not found"
-              detail="The record may be outside your assigned team."
-              action={
-                <Link className="app-button secondary" to={workspacePath(member, 'employees')}>
-                  Back to employees
-                </Link>
-              }
-            />
-          )
-        return section === 'edit' ? (
+      {(employee) =>
+        section === 'edit' ? (
           <EmployeeEditor employee={employee} />
         ) : (
           <EmployeeProfile employee={employee} section={section} />
         )
-      }}
+      }
     </QueryState>
   )
 }
