@@ -8,7 +8,7 @@ The goal is to make everyday people operations easier for teams that currently r
 
 ## Current preview
 
-This repository contains a frontend prototype with a responsive marketing site, an interactive product tour, and demo forms for login, business registration, password reset, and workspace onboarding. The product tour includes a searchable employee directory, attendance charts, a shift calendar, and a sample payroll breakdown. The landing page also demonstrates leave approval and lets visitors compare illustrative monthly and annual plans.
+This repository contains a responsive marketing site and a separate workforce frontend. The development demo includes owner and manager workspaces, an employee portal, platform administration, and account onboarding. The public product tour includes a searchable employee directory, attendance charts, a shift calendar, and a sample payroll breakdown.
 
 The previews use mock records and frontend validation. Use sample details in the forms. Live authentication, data storage, employee access, billing, and payroll processing are outside this preview.
 
@@ -16,7 +16,7 @@ The previews use mock records and frontend validation. Use sample details in the
 
 The [technical architecture document](docs/Tavernum_Tech_Stack.md) defines the stack for ongoing development. The target is a strict TypeScript pnpm workspace with separate `landing-page/`, `frontend/`, and `backend/` applications. The web apps use React, Vite, React Router, and Tailwind CSS. The backend uses NestJS with the Express adapter, a versioned REST API with OpenAPI documentation, PostgreSQL, and Prisma.
 
-`landing-page/` hosts the public site and product tour. `frontend/` hosts the demo account and onboarding flows. Both apps use the same brand styles, product preview, and illustrative plan data from `packages/ui/`.
+`landing-page/` hosts the public site and product tour. `frontend/` hosts the account flows and workforce app. Both apps use shared brand styles, product previews, and illustrative plans from `packages/ui/`. The [frontend README](frontend/README.md) documents the demo roles, route coverage, and API integration.
 
 ## Preview routes
 
@@ -29,12 +29,15 @@ The [technical architecture document](docs/Tavernum_Tech_Stack.md) defines the s
 | Frontend | `/register` | Demo business registration |
 | Frontend | `/forgot-password` | Demo password reset request |
 | Frontend | `/onboarding` | Demo workspace setup |
+| Frontend | `/workspace/:organizationId/dashboard` | Owner and manager workspace |
+| Frontend | `/employee/dashboard` | Employee portal |
+| Frontend | `/admin/dashboard` | Platform administration |
 
 Existing account URLs on the landing page redirect to the corresponding frontend routes. Pricing links carry the selected plan into registration.
 
 ## Run locally
 
-Use Node.js 22.13 or newer and pnpm 11.25.0, pinned in the root `package.json`. Both apps run locally without environment variables or a database.
+Use Node.js 22.13 or newer and pnpm 11.25.0, pinned in the root `package.json`. To use the workforce demo, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_ENABLE_MOCKS=true`. Production builds require a connected API for signed-in workflows.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -61,6 +64,7 @@ Set these public origin variables at build time when using hosts other than the 
 | --- | --- | --- |
 | `landing-page` | `VITE_APP_URL` | `http://localhost:5174` |
 | `frontend` | `VITE_MARKETING_URL` | `http://localhost:5173` |
+| `frontend` | `VITE_API_URL` | `/api/v1` |
 
 The app directories each include an `.env.example`. Publish each app’s `dist/` directory to its own origin and configure its host to serve `index.html` for client-side routes such as `/contact` and `/register`.
 

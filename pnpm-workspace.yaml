@@ -6,3 +6,6 @@ packages:
 # Keep the existing Vite version during the npm lockfile import.
 minimumReleaseAgeExclude:
   - vite@8.4.3
+allowBuilds:
+  # The versioned worker is generated explicitly for the frontend demo.
+  msw: false

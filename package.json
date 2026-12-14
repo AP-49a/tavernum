@@ -9,6 +9,8 @@
     "dev": "pnpm --recursive --parallel run dev",
     "build": "pnpm --recursive run build",
     "preview": "pnpm --recursive --parallel run preview",
-    "typecheck": "pnpm --recursive run typecheck"
+    "typecheck": "pnpm --recursive run typecheck",
+    "lint": "pnpm --recursive run lint",
+    "test": "pnpm --recursive run test"
   }
 }
