@@ -40,9 +40,6 @@
   align-items: center;
   padding: 1px 9px 19px;
 }
-.shell-brand .brand {
-  font-size: 24px;
-}
 .workspace-switch {
   min-height: 51px;
   display: flex;

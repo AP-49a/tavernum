@@ -33,7 +33,7 @@ a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 3px solid #967340; outline-offset: 4px; }
 main:focus { outline: none; }
 ::selection { color: var(--color-forest); background: var(--leaf); }
-h1, h2, h3, .brand { font-family: var(--font-display); }
+h1, h2, h3 { font-family: var(--font-display); }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: clamp(35px, 4.55vw, 65px); font-weight: 800; letter-spacing: -.064em; line-height: 1.04; }
 h2 em { font-style: normal; color: #497561; }
@@ -50,9 +50,8 @@ svg { flex-shrink: 0; }
 .eyebrow > span { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #508467; }
 .skip-link { position: fixed; z-index: 100; padding: 12px 18px; background: var(--white); transform: translateY(-110%); }
 .skip-link:focus { transform: none; }
-.brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 25px; line-height: 1; letter-spacing: -.07em; font-weight: 850; }
-.brand-mark { display: inline-grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; background: var(--color-forest); color: var(--leaf); }
-.brand-dot { color: #508467; }
+.brand { display: inline-block; width: 155px; height: auto; vertical-align: middle; }
+.brand-icon { width: 35px; }
 .button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 17px; border: 1px solid transparent; border-radius: 8px; white-space: nowrap; font-size: 13px; font-weight: 700; transition: background .2s, border-color .2s; }
 .button svg { transition: transform .2s; }
 .button:hover svg { transform: translateX(3px); }
@@ -73,9 +72,7 @@ svg { flex-shrink: 0; }
 .dash-demo { justify-self: end; color: #4a6657; font-size: .8em; }
 .dash-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 408px; }
 .dash-sidebar { display: flex; flex-direction: column; gap: 14px; padding: 15px 10px 13px; background: #fff; border-right: 1px solid #e5ebe3; }
-.dash-sidebar .brand { gap: 5px; font-size: 16px; }
-.dash-sidebar .brand-mark { width: 22px; height: 22px; border-radius: 5px; }
-.dash-sidebar .brand-mark svg { width: 15px; height: 15px; }
+.dash-sidebar .brand { width: 100px; max-width: 100%; }
 .dash-workspace { display: flex; align-items: center; gap: 5px; padding: 6px; border: 1px solid #e6ebe4; border-radius: 5px; font-size: .91em; }
 .dash-workspace > span { display: grid; place-items: center; width: 21px; height: 21px; flex: 0 0 auto; background: #dfead3; color: #315244; border-radius: 4px; font-weight: 750; }
 .dash-workspace > div { flex: 1; line-height: 1.18; }
@@ -157,8 +154,7 @@ svg { flex-shrink: 0; }
 
 @media (max-width: 1100px) {
   .dashboard-compact .dash-layout { grid-template-columns: 95px minmax(0, 1fr); }
-  .dashboard-compact .dash-sidebar .brand { font-size: 13px; }
-  .dashboard-compact .dash-sidebar .brand-mark { width: 19px; height: 19px; }
+  .dashboard-compact .dash-sidebar .brand { width: 80px; }
   .dashboard-compact .dash-workspace { padding-inline: 3px; }
   .dashboard-compact .dash-workspace > svg { display: none; }
 }
