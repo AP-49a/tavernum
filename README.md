@@ -68,20 +68,23 @@ pnpm preview
 
 The apps build into their own `dist/` directories. To build one app, run `pnpm --filter @tavernum/landing-page build`, `pnpm --filter @tavernum/frontend build`, or `pnpm --filter @tavernum/backend build`.
 
-### Deploy the two apps
+### Deploy Tavernum
 
-For a free online demo, [render.yaml](render.yaml) defines one free Render web service with both web apps and the API on the same HTTPS origin. Create a separate Supabase project on the Free plan, connect the repository as a Render Blueprint, and enter the Supabase Session pooler URI as `DATABASE_URL` in Render. The service applies Prisma migrations at startup. Render’s free service sleeps after inactivity.
+Create two Vercel projects from this repository. Set their root directories to `landing-page` and `frontend`, respectively. Use the Vite preset and allow access to source files outside the root directory so both projects can build with `packages/ui`. Set the production variables below using the stable HTTPS URLs from each Vercel project.
 
-Set these public origin variables at build time when using hosts other than the local defaults.
+Deploy [render.yaml](render.yaml) as a Render Blueprint. It builds only the NestJS API and applies Prisma migrations at startup. Enter the Supabase Session pooler URI as `DATABASE_URL` and the frontend's Vercel origin as `FRONTEND_ORIGINS` without a trailing slash. Invitations use that origin by default. Render's free service sleeps after inactivity.
 
-| App | Variable | Local default |
+| Vercel project | Variable | Production value |
 | --- | --- | --- |
-| `landing-page` | `VITE_APP_URL` | `http://localhost:5174` |
-| `landing-page` | `VITE_SITE_ORIGIN` | Optional locally. Set it to the public HTTPS origin when building for link previews. |
-| `frontend` | `VITE_MARKETING_URL` | `http://localhost:5173` |
+| `landing-page` | `VITE_APP_URL` | Frontend's Vercel origin |
+| `landing-page` | `VITE_SITE_ORIGIN` | Landing page's Vercel origin for link previews |
+| `frontend` | `VITE_MARKETING_URL` | Landing page's Vercel origin |
 | `frontend` | `VITE_API_URL` | `/api/v1` |
+| `frontend` | `VITE_ENABLE_MOCKS` | `false` |
 
-The app directories each include an `.env.example`. Publish each app’s `dist/` directory to its own origin and configure its host to serve `index.html` for client-side routes such as `/contact` and `/register`.
+In [frontend/vercel.json](frontend/vercel.json), replace `replace-with-your-render-host.invalid` with the hostname Render assigns to your API service, then redeploy the frontend. The rewrite forwards `/api/v1` requests through the frontend origin so the browser can use Tavernum's session cookie. Both Vercel projects serve `index.html` for client-side routes.
+
+Check `/api/v1/health` on the frontend's Vercel domain for `{"status":"ok"}`. Then follow the landing page's sign-in link, sign in, and refresh the workspace to verify the session.
 
 ## Codebase
 
