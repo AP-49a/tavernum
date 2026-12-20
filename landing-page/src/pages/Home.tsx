@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowDown, ArrowDownRight, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, ChartNoAxesCombined,
-  Check, ClipboardCheck, Clock3, Coffee, Dumbbell, GraduationCap, Layers3, Minus, Palette, Plus, Store, Users, Wallet,
+  Check, ClipboardCheck, Clock3, Coffee, Dumbbell, GraduationCap, Layers3, Palette, Store, Users, Wallet,
 } from 'lucide-react'
 import { ApprovedNotice, AttendanceChart, Dashboard, Directory, Leave, Payroll, Schedule, views } from '@tavernum/ui/dashboard'
 import type { View } from '@tavernum/ui/dashboard'
@@ -14,6 +14,7 @@ import { AccountCta } from '../components/AccountCta'
 import { faq } from '../data/marketing'
 
 const featureIds = ['people', 'attendance', 'scheduling', 'leave', 'payroll', 'insights']
+const easeInOut: [number, number, number, number] = [0.42, 0, 0.22, 1]
 
 const features = [
   { title: 'Employee management', description: 'Profiles, departments and important records, all in one directory.', icon: Users, visual: <Directory compact /> },
@@ -44,14 +45,14 @@ function Hero() {
   return <section className="hero" id="top" aria-labelledby="hero-title">
     <div className="wrap hero-grid">
       <div className="hero-copy">
-        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}><Eyebrow>The smarter way to manage your workforce</Eyebrow></motion.div>
-        <motion.h1 id="hero-title" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.07 }}>Your people.<br />Your operations.<br /><em>One place.</em></motion.h1>
-        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }}>
+        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: easeInOut }}><Eyebrow>The smarter way to manage your workforce</Eyebrow></motion.div>
+        <motion.h1 id="hero-title" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06, duration: 0.44, ease: easeInOut }}>Your people.<br />Your operations.<br /><em>One place.</em></motion.h1>
+        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.17, duration: 0.36, ease: easeInOut }}>
           <p className="hero-description">Manage your employees, track attendance, organize shifts and simplify payroll — all from one unified workspace.</p>
           <div className="hero-actions"><AccountCta /><Link className="button button-outline" to="/#platform">Explore platform <ArrowDownRight size={17} /></Link></div>
         </motion.div>
       </div>
-      <motion.div className="hero-stage" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.55 }}>
+      <motion.div className="hero-stage" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.19, duration: 0.48, ease: easeInOut }}>
         <div className="stage-caption"><span /><b>THE TAVERNUM WORKSPACE</b></div>
         <div className="hero-dashboard"><Dashboard compact /></div>
         <ApprovedNotice />
@@ -97,7 +98,9 @@ function ProductExperience() {
   return <section className="section product-experience" id="platform"><div className="wrap">
     <Reveal className="center-intro"><Eyebrow>Explore the workspace</Eyebrow><h2>Meet your new workforce<br className="desktop-break" /> command centre.</h2><p className="section-description">Explore a sample workspace to see how Tavernum brings daily operations together.</p></Reveal>
     <div className="product-tabs" role="tablist" aria-label="Product preview">
-      {views.map(item => <button type="button" key={item} role="tab" id={'product-tab-' + item} aria-selected={item === view} aria-controls="preview-panel" tabIndex={item === view ? 0 : -1} onClick={() => setView(item)} onKeyDown={event => keyboardTab(event, views, view, setView)}>{item}</button>)}
+      {views.map(item => <button type="button" key={item} role="tab" id={'product-tab-' + item} aria-selected={item === view} aria-controls="preview-panel" tabIndex={item === view ? 0 : -1} onClick={() => setView(item)} onKeyDown={event => keyboardTab(event, views, view, setView)}>
+        <span className="product-tab-text">{item}</span>
+      </button>)}
     </div>
     <div className="experience-screen" id="preview-panel" role="tabpanel" aria-labelledby={'product-tab-' + view}><Dashboard view={view} onViewChange={setView} /></div>
   </div></section>
@@ -118,12 +121,18 @@ function Solutions() {
     <Reveal className="section-intro"><div><Eyebrow>Who it’s for</Eyebrow><h2>Built for businesses that keep the world moving.</h2></div><p className="section-description">Explore how Tavernum could fit the way your team works.</p></Reveal>
     <div className="solutions-layout">
       <div className="industry-grid" aria-label="Industry use cases">{industries.map(({ title: name, icon: Item }, index) => <button key={name} aria-pressed={selected === index} aria-controls="industry-detail" onClick={() => setSelected(index)}><Item size={22} /><span>{name}</span><ArrowUpRight size={16} /></button>)}</div>
-      <div className="industry-detail" id="industry-detail" aria-live="polite"><AnimatePresence mode="wait" initial={false}><motion.div key={title} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.15 }}><div className="industry-icon"><Icon size={28} /></div><h3>{title}</h3><p>{detail}</p><small>{example}</small></motion.div></AnimatePresence></div>
+      <div className="industry-detail" id="industry-detail" aria-live="polite">
+        <div key={title}>
+          <motion.div className="industry-icon" initial={reduceMotion ? false : { x: -9, y: 5, rotate: -9 }} animate={reduceMotion ? undefined : { x: [-9, -5, 0], y: [5, -5, 0], rotate: [-9, 4, 0] }} transition={{ duration: 0.28, ease: easeInOut }}><Icon size={28} /></motion.div>
+          <h3>{title}</h3><p>{detail}</p><small>{example}</small>
+        </div>
+      </div>
     </div>
   </div></section>
 }
 
 function Pricing() {
+  const reduceMotion = useReducedMotion()
   const [annual, setAnnual] = useState(false)
   const format = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
   return <section className="section pricing" id="pricing"><div className="wrap">
@@ -131,7 +140,7 @@ function Pricing() {
     <div className="billing" role="group" aria-label="Billing interval"><button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button><button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>Annual</button></div>
     <div className="plans">{plans.map(plan => <article className={'plan ' + (plan.name === 'Growth' ? 'plan-featured' : '')} key={plan.name}>
       <h3>{plan.name}</h3><p>{plan.description}</p>
-      <div className="price"><strong>{format.format(annual ? plan.annual : plan.monthly)}</strong><span> / month</span></div>
+      <div className="price"><motion.strong key={annual ? 'annual' : 'monthly'} initial={reduceMotion ? false : { y: 4 }} animate={{ y: 0 }} transition={{ duration: 0.16, ease: 'easeOut' }}>{format.format(annual ? plan.annual : plan.monthly)}</motion.strong><span> / month</span></div>
       <small>{annual ? format.format(plan.annual * 12) + ' billed annually' : 'Billed monthly'} · Illustrative</small>
       <AccountCta plan={plan.name}>Choose {plan.name}</AccountCta>
       <ul>{plan.features.map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul>
@@ -140,13 +149,12 @@ function Pricing() {
 }
 
 function Faq() {
-  const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState<number | null>(0)
   return <section className="section faq" id="faq"><div className="wrap faq-layout">
     <Reveal><Eyebrow>FAQ</Eyebrow><h2>Frequently asked questions.</h2></Reveal>
     <div>{faq.map(([question, answer], index) => <div className="faq-item" key={question}>
-      <h3><button type="button" id={'question-' + index} aria-expanded={open === index} aria-controls={'answer-' + index} onClick={() => setOpen(open === index ? null : index)}>{question}{open === index ? <Minus size={18} /> : <Plus size={18} />}</button></h3>
-      <div id={'answer-' + index} role="region" aria-labelledby={'question-' + index}><AnimatePresence initial={false}>{open === index && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.2 }} className="faq-answer"><p>{answer}</p></motion.div>}</AnimatePresence></div>
+      <h3 className="faq-question"><span id={'question-' + index}>{question}</span><button type="button" aria-labelledby={'question-' + index} aria-expanded={open === index} aria-controls={'answer-' + index} onClick={() => setOpen(open === index ? null : index)}><span className="faq-toggle-icon" aria-hidden="true" /></button></h3>
+      <div id={'answer-' + index} role="region" aria-labelledby={'question-' + index} hidden={open !== index}><div className="faq-answer"><p>{answer}</p></div></div>
     </div>)}</div>
   </div></section>
 }

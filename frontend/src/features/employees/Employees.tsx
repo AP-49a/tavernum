@@ -27,10 +27,11 @@ import { useMember, workspacePath } from '../../layouts/Shell'
 import { ApiError, messageFor } from '../../services/api-client'
 import { demoEnabled } from '../../services/mode'
 import type { Employee, Resource } from '../../services/contracts'
-import { useEmployee, useResource, useResourceWrite } from '../../services/queries'
+import { useEmployee, useInviteEmployee, useResource, useResourceWrite } from '../../services/queries'
 import { downloadCsv } from '../../utils/export'
 import { currentWorkDate, formatDate, formatTime, money } from '../../utils/format'
 import { can } from '../../utils/permissions'
+import { InvitationFeedback } from './InvitationFeedback'
 
 function EmployeeTable({
   data,
@@ -78,7 +79,7 @@ function EmployeeTable({
         </Link>
       ),
     },
-    { accessorKey: 'code', header: 'Employee ID' },
+    { accessorKey: 'code', header: 'Employee ID', cell: ({ row }) => <code>{row.original.code}</code> },
     {
       accessorKey: 'departmentId',
       header: 'Department',
@@ -131,30 +132,18 @@ function EmployeeTable({
         </div>
       )}
       {data.length ? (
-        <div className="app-table-overflow" tabIndex={0} role="region" aria-label="Employee directory">
-          <table className="app-table">
-            <thead>
-              {table.getHeaderGroups().map((group) => (
-                <tr key={group.id}>
-                  {group.headers.map((header) => (
-                    <th scope="col" key={header.id}>
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
-                  ))}
-                </tr>
+        <Table
+          label="Employee directory"
+          columns={table.getVisibleLeafColumns().map(({ columnDef }) => String(columnDef.header))}
+        >
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
               ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          ))}
+        </Table>
       ) : (
         <Empty title="No employees found" detail="Try a different search or status filter." />
       )}
@@ -307,7 +296,11 @@ function EmployeeEditor({ employee }: { employee?: Employee }) {
     <>
       <PageHeading
         title={employee ? 'Edit employee' : 'Add employee'}
-        description="Save employment and contact details to this workspace."
+        description={
+          employee
+            ? 'Update employment and contact details.'
+            : 'Tavernum assigns an employee ID when you save this record.'
+        }
         actions={
           <Link className="app-button secondary" to={workspacePath(member, 'employees')}>
             Back to employees
@@ -319,8 +312,10 @@ function EmployeeEditor({ employee }: { employee?: Employee }) {
           {({ items }) => {
             const fields: Field[] = [
               { name: 'name', label: 'Full name' },
-              { name: 'email', label: 'Work email', type: 'email' },
-              { name: 'code', label: 'Employee ID' },
+              ...(!employee?.hasAccount
+                ? [{ name: 'email', label: 'Work email', type: 'email' as const }]
+                : []),
+              ...(employee ? [{ name: 'code', label: 'Employee ID' }] : []),
               { name: 'designation', label: 'Designation' },
               {
                 name: 'departmentId',
@@ -328,20 +323,41 @@ function EmployeeEditor({ employee }: { employee?: Employee }) {
                 options: items.map((dept) => ({ value: dept.id, label: dept.name })),
               },
               { name: 'joined', label: 'Start date', type: 'date' },
-              {
-                name: 'status',
-                label: 'Employment status',
-                options: (employee?.status === 'Archived' ? ['Archived'] : ['Active', 'Invited']).map(
-                  (value) => ({ value, label: value }),
-                ),
-              },
+              ...(demoEnabled
+                ? [
+                    {
+                      name: 'status',
+                      label: 'Employment status',
+                      options: (employee?.status === 'Archived'
+                        ? ['Archived']
+                        : ['Active', 'Invited']
+                      ).map((value) => ({ value, label: value })),
+                    },
+                  ]
+                : []),
             ]
             const initial: FormValues = employee
-              ? { ...employee }
+              ? {
+                  name: employee.name,
+                  email: employee.email,
+                  code: employee.code,
+                  designation: employee.designation,
+                  departmentId: employee.departmentId,
+                  joined: employee.joined,
+                  status: employee.status,
+                }
               : { joined: currentWorkDate(), status: 'Active' }
             const submit = (values: FormValues) =>
               mutation.mutate(
-                { id: employee?.id, body: { ...values, status: values.status as Employee['status'] } },
+                {
+                  id: employee?.id,
+                  body: {
+                    ...values,
+                    status: (values.status ?? (employee ? undefined : 'Active')) as
+                      | Employee['status']
+                      | undefined,
+                  },
+                },
                 { onSuccess: (result) => navigate(workspacePath(member, 'employees/' + result.id)) },
               )
             return items.length ? (
@@ -368,6 +384,46 @@ function EmployeeEditor({ employee }: { employee?: Employee }) {
         </QueryState>
       </Panel>
     </>
+  )
+}
+
+function EmployeeInvitationPanel({ employee }: { employee: Employee }) {
+  const member = useMember()
+  const mutation = useInviteEmployee(member.organizationId, employee.id)
+
+  return (
+    <Panel title="Workspace access">
+      {employee.hasAccount ? (
+        <p>This employee can sign in using {employee.email}.</p>
+      ) : (
+        <>
+          <p>
+            Invite {employee.email} to sign in to their employee workspace. A new invitation replaces any
+            previous link.
+          </p>
+          <button
+            type="button"
+            className="app-button secondary"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            {mutation.isPending
+              ? 'Sending…'
+              : employee.status === 'Invited'
+                ? 'Send new invitation'
+                : 'Send invitation'}
+          </button>
+          {mutation.error && <Feedback error>{messageFor(mutation.error)}</Feedback>}
+          {mutation.isSuccess && mutation.data.expiresAt === employee.invitationExpiresAt && (
+            <InvitationFeedback
+              key={mutation.data.expiresAt}
+              result={mutation.data}
+              email={employee.email}
+            />
+          )}
+        </>
+      )}
+    </Panel>
   )
 }
 
@@ -451,7 +507,11 @@ function EmployeeProfile({ employee, section }: { employee: Employee; section: s
     <>
       <PageHeading
         title={employee.name}
-        description={employee.designation + ' · ' + employee.code}
+        description={
+          <>
+            {employee.designation} · <code>{employee.code}</code>
+          </>
+        }
         actions={
           canEdit && (
             <>
@@ -519,6 +579,9 @@ function EmployeeProfile({ employee, section }: { employee: Employee; section: s
           </dl>
         )}
       </Panel>
+      {!demoEnabled && canEdit && employee.status !== 'Archived' && section === 'overview' && (
+        <EmployeeInvitationPanel key={`${employee.id}:${employee.email}`} employee={employee} />
+      )}
       <Modal
         open={confirm}
         close={() => {

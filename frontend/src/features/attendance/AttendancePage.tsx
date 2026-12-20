@@ -16,6 +16,7 @@ import {
 } from '../../components/ui'
 import { useMember, workspacePath } from '../../layouts/Shell'
 import { messageFor } from '../../services/api-client'
+import { demoEnabled } from '../../services/mode'
 import { attendanceStatuses, type Attendance } from '../../services/contracts'
 import { useOrganization, useResource, useResourceWrite } from '../../services/queries'
 import { downloadCsv } from '../../utils/export'
@@ -32,30 +33,46 @@ export default function AttendancePage() {
   const member = useMember()
   const org = member.organizationId
   const section = useParams()['*'] || 'daily'
-  const [date, setDate] = useState(currentWorkDate)
-  const [month, setMonth] = useState(() => currentWorkDate().slice(0, 7))
+  const [chosenDate, setDate] = useState('')
+  const [chosenMonth, setMonth] = useState('')
   const [department, setDepartment] = useState('')
   const [status, setStatus] = useState('')
   const [editing, setEditing] = useState<Attendance | 'new' | null>(null)
-  const people = useResource(org, 'employees', { status: 'Active' })
+  const people = useResource(org, 'employees', { status: 'Active' }, { enabled: demoEnabled })
   const depts = useResource(org, 'departments')
   const organization = useOrganization(org)
+  const timezone = organization.data?.timezone ?? 'Asia/Kolkata'
+  const today = currentWorkDate(timezone)
+  const date = chosenDate || today
+  const month = chosenMonth || today.slice(0, 7)
   const query = useResource(
     org,
     'attendance',
-    section === 'daily' ? { date, department } : { department, status },
+    section === 'daily'
+      ? { date, department, ...(demoEnabled ? {} : { status }) }
+      : demoEnabled
+        ? { department, status }
+        : { month, department },
+    {
+      enabled: section === 'daily' || section === 'monthly' || (demoEnabled && section === 'reports'),
+      refetchInterval: !demoEnabled && section === 'daily' ? 30_000 : false,
+    },
   )
-  const corrections = useResource(org, 'corrections')
+  const corrections = useResource(
+    org,
+    'corrections',
+    {},
+    { enabled: demoEnabled && section === 'corrections' },
+  )
   const mutation = useResourceWrite(org, 'attendance')
-  const timezone = organization.data?.timezone ?? 'Asia/Kolkata'
   const names = new Map(people.data?.items.map((person) => [person.id, person.name]))
+  const employeeName = (row: Attendance) =>
+    row.employeeName ?? names.get(row.employeeId) ?? 'Team member'
   const path = (suffix: string) => workspacePath(member, 'attendance/' + suffix)
-  const titles = {
+  const titles: Record<string, string> = {
     daily: 'Daily log',
     monthly: 'Monthly calendar',
-    corrections: 'Corrections',
-    policies: 'Policies',
-    reports: 'Reports',
+    ...(demoEnabled ? { corrections: 'Corrections', policies: 'Policies', reports: 'Reports' } : {}),
   }
   const fields: Field[] = [
     {
@@ -79,9 +96,15 @@ export default function AttendancePage() {
       <PageHeading
         title="Attendance"
         description={
-          'Review check-ins, working hours and correction requests. Times use ' + timezone + '.'
+          (demoEnabled
+            ? 'Review check-ins, working hours and correction requests.'
+            : 'Review employee check-ins, check-outs and working hours.') +
+          ' Times use ' +
+          timezone +
+          '.'
         }
         actions={
+          demoEnabled &&
           section === 'daily' && (
             <button
               className="app-button"
@@ -171,26 +194,28 @@ export default function AttendancePage() {
                 ))}
               </select>
             </label>
-            <label>
-              Status
-              <select
-                aria-label="Status"
-                value={status}
-                onChange={(event) => setStatus(event.target.value)}
-              >
-                <option value="">All statuses</option>
-                {attendanceStatuses.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
+            {(demoEnabled || section === 'daily') && (
+              <label>
+                Status
+                <select
+                  aria-label="Status"
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                >
+                  <option value="">All statuses</option>
+                  {(demoEnabled ? attendanceStatuses : ['Present', 'Not Recorded']).map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <QueryState query={query}>
             {({ items }) => {
               const records =
                 section === 'daily' ? items : items.filter((item) => item.date.startsWith(month))
               const complete =
-                section === 'daily' && people.data
+                demoEnabled && section === 'daily' && people.data
                   ? [
                       ...records,
                       ...people.data.items
@@ -266,7 +291,7 @@ export default function AttendancePage() {
                           downloadCsv('tavernum-attendance.csv', [
                             ['Employee', 'Work date', 'Check-in', 'Check-out', 'Status'],
                             ...entries.map((item) => [
-                              names.get(item.employeeId) ?? '',
+                              employeeName(item),
                               item.date,
                               formatTime(item.checkIn, timezone),
                               formatTime(item.checkOut, timezone),
@@ -291,13 +316,13 @@ export default function AttendancePage() {
                         'Break',
                         'Working time',
                         'Status',
-                        '',
+                        ...(demoEnabled ? [''] : []),
                       ]}
                     >
                       {entries.map((item) => (
                         <tr key={item.id || item.employeeId}>
                           <td>
-                            <Person name={names.get(item.employeeId) ?? 'Team member'} />
+                            <Person name={employeeName(item)} />
                           </td>
                           <td>{formatDate(item.date)}</td>
                           <td>{formatTime(item.checkIn, timezone)}</td>
@@ -307,20 +332,22 @@ export default function AttendancePage() {
                           <td>
                             <Status value={item.status} />
                           </td>
-                          <td>
-                            {section === 'daily' && (
-                              <button
-                                className="app-button secondary small"
-                                type="button"
-                                onClick={() => {
-                                  mutation.reset()
-                                  setEditing(item)
-                                }}
-                              >
-                                Edit
-                              </button>
-                            )}
-                          </td>
+                          {demoEnabled && (
+                            <td>
+                              {section === 'daily' && (
+                                <button
+                                  className="app-button secondary small"
+                                  type="button"
+                                  onClick={() => {
+                                    mutation.reset()
+                                    setEditing(item)
+                                  }}
+                                >
+                                  Edit
+                                </button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </Table>

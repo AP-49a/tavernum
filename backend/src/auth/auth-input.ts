@@ -17,5 +17,13 @@ export const loginInput = z.strictObject({
   password: z.string().min(1).max(128),
 });
 
+export const invitationInput = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
+export const acceptInvitationInput = invitationInput.extend({
+  password: z.string().min(8).max(128),
+});
+
 export type Registration = z.output<typeof registerInput>;
 export type Login = z.output<typeof loginInput>;

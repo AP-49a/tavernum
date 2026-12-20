@@ -54,7 +54,7 @@ export const workspaceNav: NavGroup[] = [
     items: [
       { path: 'attendance', title: 'Attendance', icon: Clock3 },
       { path: 'shifts', title: 'Shifts', icon: CalendarRange },
-      { path: 'leave', title: 'Leave', icon: ClipboardCheck },
+      ...(demoEnabled ? [{ path: 'leave', title: 'Leave', icon: ClipboardCheck }] : []),
     ],
   },
   {
@@ -89,6 +89,17 @@ const employeeNav: NavGroup[] = [
       { path: 'salary', title: 'Salary', icon: Wallet },
       { path: 'notifications', title: 'Notifications', icon: Bell },
       { path: 'settings', title: 'Settings', icon: Settings2 },
+    ],
+  },
+]
+const connectedEmployeeNav: NavGroup[] = [
+  {
+    title: 'My workspace',
+    items: [
+      { path: 'dashboard', title: 'Home', icon: LayoutDashboard },
+      { path: 'attendance', title: 'Attendance', icon: Clock3 },
+      { path: 'shifts', title: 'Shifts', icon: CalendarDays },
+      { path: 'profile', title: 'My profile', icon: Users },
     ],
   },
 ]
@@ -176,9 +187,11 @@ function Shell({
     portal === 'workspace'
       ? demoEnabled
         ? workspaceNav
-        : workspaceNav.slice(0, 2)
+        : workspaceNav.slice(0, 3)
       : portal === 'employee'
-        ? employeeNav
+        ? demoEnabled
+          ? employeeNav
+          : connectedEmployeeNav
         : adminNav
   const groups = allGroups
     .map((group) => ({
@@ -374,7 +387,7 @@ function Shell({
       </div>
       {portal === 'employee' && (
         <nav className="employee-bottom" aria-label="Employee shortcuts">
-          {employeeNav[0].items.map(({ path, icon: Icon, title }) => (
+          {allGroups[0].items.map(({ path, icon: Icon, title }) => (
             <NavLink key={path} to={link(path)}>
               <Icon size={19} />
               <span>{title}</span>

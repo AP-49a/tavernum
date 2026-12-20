@@ -1,18 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Bell, CalendarDays, ClipboardCheck, Clock3, Download, LogIn, LogOut } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Editor } from '../../components/Editor'
-import { Empty, Feedback, PageHeading, Panel, QueryState, Status, Table } from '../../components/ui'
+import {
+  Empty,
+  Feedback,
+  FileName,
+  PageHeading,
+  Pager,
+  Panel,
+  QueryState,
+  Status,
+  Table,
+} from '../../components/ui'
 import { employeePath, useMember } from '../../layouts/Shell'
 import { api, messageFor } from '../../services/api-client'
+import { demoEnabled } from '../../services/mode'
 import { leaveTypes, type Attendance, type LeaveType } from '../../services/contracts'
 import {
   tenantKey,
   tenantPath,
-  useOrganization,
+  useEmployee,
   useResource,
   useResourceWrite,
   useSession,
+  useTodayAttendance,
 } from '../../services/queries'
 import { downloadCsv } from '../../utils/export'
 import {
@@ -48,6 +61,9 @@ export function Notifications() {
                     <div>
                       <h3>{item.title}</h3>
                       <p>{item.detail}</p>
+                      {item.dueDate && (
+                        <small className="due-date">Due {formatDate(item.dueDate)}</small>
+                      )}
                       <small>{formatDate(item.date)}</small>
                     </div>
                     <button
@@ -74,72 +90,69 @@ export function Notifications() {
 function PersonalAttendance({ home = false }: { home?: boolean }) {
   const member = useMember()
   const id = member.organizationId
-  const org = useOrganization(id)
-  const timezone = org.data?.timezone ?? 'Asia/Kolkata'
-  const today = currentWorkDate(timezone)
-  const date = useResource(id, 'attendance', { date: today })
+  const today = useTodayAttendance(id)
   const client = useQueryClient()
   const check = useMutation({
-    mutationFn: (action: 'in' | 'out') =>
-      api<Attendance>(tenantPath(id) + '/attendance/check', { method: 'POST', body: { action } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: tenantKey(id) }),
+    mutationFn: (body: { action: 'in' } | { action: 'out'; attendanceId: string }) =>
+      api<Attendance>(tenantPath(id) + '/attendance/check', { method: 'POST', body }),
+    onSettled: () => client.invalidateQueries({ queryKey: [...tenantKey(id), 'attendance'] }),
   })
   return (
-    <Panel title={home ? 'Your workday' : 'Today’s attendance'} detail={formatDate(today)}>
-      <QueryState query={date}>
-        {(data) => {
-          const entry = data.items[0]
-          return (
-            <div className="employee-day">
-              <div>
-                <Status
-                  value={
-                    entry?.checkOut
-                      ? 'Completed'
-                      : entry?.checkIn
-                        ? 'Checked in'
-                        : (entry?.status ?? 'Not Recorded')
-                  }
-                />
-                <dl className="app-facts">
-                  <div>
-                    <dt>Check-in</dt>
-                    <dd>{formatTime(entry?.checkIn ?? '', timezone)}</dd>
-                  </div>
-                  <div>
-                    <dt>Check-out</dt>
-                    <dd>{formatTime(entry?.checkOut ?? '', timezone)}</dd>
-                  </div>
-                  <div>
-                    <dt>Working time</dt>
-                    <dd>
-                      {workingTime(
-                        entry?.checkIn ?? '',
-                        entry?.checkOut ?? '',
-                        entry?.breakMinutes ?? 0,
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-              {!entry?.checkOut && (
-                <button
-                  className="app-button"
-                  type="button"
-                  disabled={check.isPending}
-                  onClick={() => check.mutate(entry?.checkIn ? 'out' : 'in')}
-                >
-                  {entry?.checkIn ? <LogOut size={17} /> : <LogIn size={17} />}
-                  {check.isPending ? 'Recording…' : entry?.checkIn ? 'Check out' : 'Check in'}
-                </button>
-              )}
-              {check.error && <Feedback error>{messageFor(check.error)}</Feedback>}
-              {check.isSuccess && (
-                <Feedback>{check.data.checkOut ? 'Check-out recorded.' : 'Check-in recorded.'}</Feedback>
-              )}
+    <Panel
+      title={home ? 'Your workday' : 'Today’s attendance'}
+      detail={today.data && formatDate(today.data.entry?.date ?? today.data.date)}
+    >
+      <QueryState query={today}>
+        {({ entry, timezone }) => (
+          <div className="employee-day">
+            <div>
+              <Status
+                value={
+                  entry?.checkOut
+                    ? 'Completed'
+                    : entry?.checkIn
+                      ? 'Checked in'
+                      : (entry?.status ?? 'Not Recorded')
+                }
+              />
+              <dl className="app-facts">
+                <div>
+                  <dt>Check-in</dt>
+                  <dd>{formatTime(entry?.checkIn ?? '', timezone)}</dd>
+                </div>
+                <div>
+                  <dt>Check-out</dt>
+                  <dd>{formatTime(entry?.checkOut ?? '', timezone)}</dd>
+                </div>
+                <div>
+                  <dt>Working time</dt>
+                  <dd>
+                    {workingTime(entry?.checkIn ?? '', entry?.checkOut ?? '', entry?.breakMinutes ?? 0)}
+                  </dd>
+                </div>
+              </dl>
             </div>
-          )
-        }}
+            {!entry?.checkOut && (
+              <button
+                className="app-button"
+                type="button"
+                disabled={check.isPending}
+                onClick={() =>
+                  check.mutate(
+                    entry?.checkIn ? { action: 'out', attendanceId: entry.id } : { action: 'in' },
+                  )
+                }
+              >
+                {entry?.checkIn ? <LogOut size={17} /> : <LogIn size={17} />}
+                {check.isPending ? 'Recording…' : entry?.checkIn ? 'Check out' : 'Check in'}
+              </button>
+            )}
+            {check.error && <Feedback error>{messageFor(check.error)}</Feedback>}
+            {check.isSuccess && (
+              <Feedback>{check.data.checkOut ? 'Check-out recorded.' : 'Check-in recorded.'}</Feedback>
+            )}
+          </div>
+        )}
       </QueryState>
     </Panel>
   )
@@ -147,10 +160,11 @@ function PersonalAttendance({ home = false }: { home?: boolean }) {
 
 function AttendanceHistory() {
   const { organizationId, employeeId } = useMember()
-  const org = useOrganization(organizationId)
-  const records = useResource(organizationId, 'attendance')
-  const timezone = org.data?.timezone ?? 'Asia/Kolkata'
-  const corrections = useResource(organizationId, 'corrections')
+  const [page, setPage] = useState(1)
+  const today = useTodayAttendance(organizationId)
+  const records = useResource(organizationId, 'attendance', demoEnabled ? {} : { page })
+  const timezone = today.data?.timezone ?? 'Asia/Kolkata'
+  const corrections = useResource(organizationId, 'corrections', {}, { enabled: demoEnabled })
   const write = useResourceWrite(organizationId, 'corrections')
   return (
     <>
@@ -158,14 +172,12 @@ function AttendanceHistory() {
         <QueryState query={records}>
           {(data) =>
             data.items.length ? (
-              <Table
-                label="My attendance history"
-                columns={['Date', 'Check-in', 'Check-out', 'Hours', 'Status']}
-              >
-                {data.items
-                  .slice()
-                  .reverse()
-                  .map((item) => (
+              <>
+                <Table
+                  label="My attendance history"
+                  columns={['Date', 'Check-in', 'Check-out', 'Hours', 'Status']}
+                >
+                  {(demoEnabled ? data.items.slice().reverse() : data.items).map((item) => (
                     <tr key={item.id}>
                       <td>{formatDate(item.date)}</td>
                       <td>{formatTime(item.checkIn, timezone)}</td>
@@ -176,73 +188,100 @@ function AttendanceHistory() {
                       </td>
                     </tr>
                   ))}
-              </Table>
+                </Table>
+                {!demoEnabled && data.total > 30 && (
+                  <Pager page={page} pageSize={30} total={data.total} change={setPage} />
+                )}
+              </>
             ) : (
               <Empty title="No attendance history" detail="Your recorded workdays will appear here." />
             )
           }
         </QueryState>
       </Panel>
-      <Panel title="Request an attendance correction" className="app-form-panel">
-        <Editor
-          fields={[
-            { name: 'date', label: 'Work date', type: 'date' },
-            { name: 'reason', label: 'Correction reason', type: 'textarea' },
-          ]}
-          initial={{ date: currentWorkDate(timezone) }}
-          action="Request correction"
-          pending={write.isPending}
-          error={write.error ? messageFor(write.error) : undefined}
-          submit={(values) => write.mutate({ body: { ...values, employeeId, status: 'Pending' } })}
-        />
-        {write.isSuccess && <Feedback>Correction request submitted for review.</Feedback>}
-        <QueryState query={corrections}>
-          {(data) => (
-            <div className="dashboard-list">
-              {data.items.map((item) => (
-                <div key={item.id}>
-                  <div>
-                    <strong>{formatDate(item.date)}</strong>
-                    <small>{item.reason}</small>
+      {demoEnabled && (
+        <Panel title="Request an attendance correction" className="app-form-panel">
+          <Editor
+            fields={[
+              { name: 'date', label: 'Work date', type: 'date' },
+              { name: 'reason', label: 'Correction reason', type: 'textarea' },
+            ]}
+            initial={{ date: currentWorkDate(timezone) }}
+            action="Request correction"
+            pending={write.isPending}
+            error={write.error ? messageFor(write.error) : undefined}
+            submit={(values) => write.mutate({ body: { ...values, employeeId, status: 'Pending' } })}
+          />
+          {write.isSuccess && <Feedback>Correction request submitted for review.</Feedback>}
+          <QueryState query={corrections}>
+            {(data) => (
+              <div className="dashboard-list">
+                {data.items.map((item) => (
+                  <div key={item.id}>
+                    <div>
+                      <strong>{formatDate(item.date)}</strong>
+                      <small>{item.reason}</small>
+                    </div>
+                    <Status value={item.status} />
                   </div>
-                  <Status value={item.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </QueryState>
-      </Panel>
+                ))}
+              </div>
+            )}
+          </QueryState>
+        </Panel>
+      )}
     </>
   )
 }
 
-function PersonalShifts() {
-  const { organizationId } = useMember()
-  const query = useResource(organizationId, 'shifts')
+function PersonalShifts({ preview = false }: { preview?: boolean }) {
+  const member = useMember()
+  const [page, setPage] = useState(1)
+  const query = useResource(member.organizationId, 'shifts', demoEnabled ? {} : { page }, {
+    refetchInterval: demoEnabled ? false : 30_000,
+  })
   return (
-    <Panel title="Upcoming shifts">
+    <Panel
+      title="Upcoming shifts"
+      action={
+        preview && (
+          <Link className="app-link" to={employeePath(member, 'shifts')}>
+            My shifts
+          </Link>
+        )
+      }
+    >
       <QueryState query={query}>
         {(data) => {
-          const items = data.items
-            .filter((item) => item.date >= currentWorkDate())
-            .sort((a, b) => a.date.localeCompare(b.date))
+          const items = demoEnabled
+            ? data.items
+                .filter((item) => item.date >= currentWorkDate())
+                .sort((a, b) => a.date.localeCompare(b.date))
+            : preview
+              ? data.items.slice(0, 4)
+              : data.items
           return items.length ? (
-            <div className="dashboard-list">
-              {items.map((item) => (
-                <div key={item.id}>
-                  <CalendarDays size={17} />
-                  <div>
-                    <strong>{item.title}</strong>
-                    <small>
-                      {formatDate(item.date, { weekday: 'long', month: 'short', day: 'numeric' })}
-                    </small>
+            <>
+              <div className="dashboard-list">
+                {items.map((item) => (
+                  <div key={item.id}>
+                    <CalendarDays size={17} />
+                    <div>
+                      <strong>{item.title}</strong>
+                      <small>
+                        {formatDate(item.date, { weekday: 'long', month: 'short', day: 'numeric' })}
+                      </small>
+                    </div>
+                    <span>
+                      {item.start}–{item.end}
+                    </span>
                   </div>
-                  <span>
-                    {item.start}–{item.end}
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              {!demoEnabled && !preview && data.total > 30 && (
+                <Pager page={page} pageSize={30} total={data.total} change={setPage} />
+              )}
+            </>
           ) : (
             <Empty title="No upcoming shifts" detail="Published assignments will appear here." />
           )
@@ -400,7 +439,10 @@ function PersonalPay({ salary }: { salary: boolean }) {
               <Table label="My payslips" columns={['Period', 'Net pay', '']}>
                 {items.map((item) => (
                   <tr key={item.id}>
-                    <td>{formatPeriod(item.period)}</td>
+                    <td>
+                      {formatPeriod(item.period)}
+                      <FileName name={'demo-payslip-' + item.period + '.csv'} />
+                    </td>
                     <td>{money(item.grossPaise - item.deductionPaise)}</td>
                     <td>
                       <button
@@ -432,11 +474,96 @@ function PersonalPay({ salary }: { salary: boolean }) {
   )
 }
 
+function ConnectedEmployeePortal({ section }: { section: string }) {
+  const member = useMember()
+  const employee = useEmployee(member.organizationId, member.employeeId)
+  if (section === 'shifts')
+    return (
+      <>
+        <PageHeading title="My shifts" description={member.organization} />
+        <PersonalShifts />
+      </>
+    )
+  if (section === 'attendance' || section === 'attendance/history')
+    return (
+      <>
+        <PageHeading
+          title={section === 'attendance' ? 'Attendance' : 'Attendance history'}
+          description={member.organization}
+          actions={
+            section === 'attendance' && (
+              <Link className="app-button secondary" to={employeePath(member, 'attendance/history')}>
+                Attendance history
+              </Link>
+            )
+          }
+        />
+        {section === 'attendance' ? <PersonalAttendance /> : <AttendanceHistory />}
+      </>
+    )
+  if (section !== 'dashboard' && section !== 'profile')
+    return (
+      <Empty
+        title="This page is unavailable"
+        action={
+          <Link className="app-button" to={employeePath(member)}>
+            Back to my workspace
+          </Link>
+        }
+      />
+    )
+  return (
+    <QueryState query={employee}>
+      {(person) => (
+        <>
+          <PageHeading
+            title={section === 'profile' ? 'My profile' : 'Welcome, ' + person.name.split(' ')[0]}
+            description={member.organization}
+          />
+          {section === 'dashboard' && (
+            <div className="employee-dashboard">
+              <PersonalAttendance home />
+              <PersonalShifts preview />
+            </div>
+          )}
+          <Panel title="Employment details">
+            <dl className="app-facts">
+              <div>
+                <dt>Full name</dt>
+                <dd>{person.name}</dd>
+              </div>
+              <div>
+                <dt>Employee ID</dt>
+                <dd>
+                  <code>{person.code}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Work email</dt>
+                <dd>{person.email}</dd>
+              </div>
+              <div>
+                <dt>Designation</dt>
+                <dd>{person.designation}</dd>
+              </div>
+              <div>
+                <dt>Start date</dt>
+                <dd>{formatDate(person.joined)}</dd>
+              </div>
+            </dl>
+          </Panel>
+        </>
+      )}
+    </QueryState>
+  )
+}
+
 export default function EmployeePortal() {
   const section = useParams()['*'] || 'dashboard'
   const member = useMember()
   const session = useSession()
   const path = (slug: string) => employeePath(member, slug)
+  if (!demoEnabled) return <ConnectedEmployeePortal section={section} />
   if (section === 'notifications') return <Notifications />
   if (section === 'dashboard')
     return (

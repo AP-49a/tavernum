@@ -30,6 +30,14 @@ const forbidden = () => fail(403, 'You do not have access to this workspace or a
 const missing = () => fail(404, 'This record could not be found.')
 const route = (path: string) => apiUrl(path)
 
+function nextEmployeeCode(data: TenantData) {
+  const codes = new Set(data.employees.map((employee) => employee.code))
+  for (let sequence = 1; ; sequence++) {
+    const code = 'EMP-' + String(sequence).padStart(3, '0')
+    if (!codes.has(code)) return code
+  }
+}
+
 function notify(data: TenantData, employeeId: string, title: string, detail: string) {
   data.notifications.unshift({
     id: uniqueId('notice'),
@@ -166,7 +174,7 @@ function completion(input: Onboarding, member: Membership, data: TenantData) {
   if (input.inviteEmail)
     data.employees.push({
       id: uniqueId('emp'),
-      code: 'INV-001',
+      code: nextEmployeeCode(data),
       name: input.inviteEmail.split('@')[0],
       email: input.inviteEmail,
       departmentId: 'team',
@@ -460,6 +468,16 @@ export const handlers = [
       ? forbidden()
       : ok(createSummary(access.data, access.member))
   }),
+  http.get(route('/organizations/:org/attendance/today'), ({ params }) => {
+    const access = authorize(String(params.org))
+    if (access instanceof HttpResponse) return access
+    const { member, data } = access
+    if (member.role !== 'employee') return forbidden()
+    const entry = data.attendance.find(
+      (item) => item.date === demoDate && item.employeeId === member.employeeId,
+    )
+    return ok({ date: demoDate, timezone: data.organization.timezone, entry: entry ?? null })
+  }),
   http.post(route('/organizations/:org/attendance/check'), async ({ params, request }) => {
     await delay(250)
     const access = authorize(String(params.org))
@@ -564,6 +582,7 @@ export const handlers = [
     }
     if (record) Object.assign(record, input, { id })
     else {
+      if (key === 'employees' && !input.code) input.code = nextEmployeeCode(access.data)
       const staff = access.data.employees.filter((item) => item.status === 'Active').length
       const defaults =
         key === 'payroll'

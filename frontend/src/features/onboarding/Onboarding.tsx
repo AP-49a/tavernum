@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { AuthLayout } from '../../layouts/AuthLayout'
 import { PageHeading, QueryState } from '../../components/ui'
 import { Editor, type Field, type FormValues } from '../../components/Editor'
-import { useAccountAction, useOrganization, tenantKey, tenantPath } from '../../services/queries'
+import { useCompleteOnboarding, useOrganization } from '../../services/queries'
 import type { Membership, Organization } from '../../services/contracts'
 import { messageFor } from '../../services/api-client'
 import { membershipHome } from '../../utils/permissions'
+import { InvitationFeedback } from '../employees/InvitationFeedback'
 
 import { demoEnabled } from '../../services/mode'
 
@@ -59,10 +59,10 @@ const stages: { title: string; description: string; fields: Field[] }[] = [
     fields: [{ name: 'department', label: 'Department name' }],
   },
   {
-    title: demoEnabled ? 'Invite a teammate' : 'Add a pending employee',
+    title: 'Invite a teammate',
     description: demoEnabled
       ? 'Add an optional sample invitation, or finish without inviting anyone.'
-      : 'Save an optional pending employee record. The workspace will not send an email.',
+      : 'Enter a work email to invite your first employee, or finish setup without an invitation.',
     fields: [{ name: 'inviteEmail', label: 'Work email', type: 'email', optional: true }],
   },
 ]
@@ -110,9 +110,7 @@ function SetupForm({ member, draft }: { member: Membership; draft: Organization 
     start: draft.start,
     end: draft.end,
   })
-  const navigate = useNavigate()
-  const client = useQueryClient()
-  const action = useAccountAction(tenantPath(member.organizationId) + '/onboarding')
+  const { mutation: action, openWorkspace } = useCompleteOnboarding(member.organizationId)
   const stage = stages[step]
   const final = step === stages.length - 1
 
@@ -125,19 +123,21 @@ function SetupForm({ member, draft }: { member: Membership; draft: Organization 
     }
     if (action.isPending) return
     const { days, ...profile } = next
-    action.mutate(
-      { ...profile, workingDays: days.split(',') },
-      {
-        onSuccess: ({ session }) => {
-          const completed = session?.memberships.find(
-            (item) => item.organizationId === member.organizationId,
-          )
-          if (completed) {
-            void client.invalidateQueries({ queryKey: tenantKey(member.organizationId) })
-            navigate(membershipHome(completed), { replace: true })
-          }
-        },
-      },
+    action.mutate({ ...profile, workingDays: days.split(',') })
+  }
+
+  if (action.data?.invitation) {
+    const { invitation, session } = action.data
+    return (
+      <AuthLayout>
+        <PageHeading title="Your workspace is ready" />
+        <InvitationFeedback result={invitation} email={values.inviteEmail} />
+        <div className="app-form-actions">
+          <button type="button" className="app-button" onClick={() => openWorkspace(session)}>
+            Open workspace
+          </button>
+        </div>
+      </AuthLayout>
     )
   }
 
@@ -163,29 +163,31 @@ function SetupForm({ member, draft }: { member: Membership; draft: Organization 
         validate={(fields) =>
           step === 2 && fields.start >= fields.end ? 'End time must be after start time.' : undefined
         }
+        secondaryActions={
+          <>
+            {step > 0 && (
+              <button
+                type="button"
+                className="app-button secondary"
+                disabled={action.isPending}
+                onClick={() => setStep(step - 1)}
+              >
+                Back
+              </button>
+            )}
+            {final && (
+              <button
+                type="button"
+                className="app-button secondary"
+                disabled={action.isPending}
+                onClick={() => submit({ inviteEmail: '' })}
+              >
+                Skip invitation
+              </button>
+            )}
+          </>
+        }
       />
-      <div className="setup-actions">
-        {step > 0 && (
-          <button
-            type="button"
-            className="app-button secondary"
-            disabled={action.isPending}
-            onClick={() => setStep(step - 1)}
-          >
-            Back
-          </button>
-        )}
-        {final && (
-          <button
-            type="button"
-            className="app-button secondary"
-            disabled={action.isPending}
-            onClick={() => submit({ inviteEmail: '' })}
-          >
-            {demoEnabled ? 'Skip invitation' : 'Skip pending employee'}
-          </button>
-        )}
-      </div>
     </AuthLayout>
   )
 }

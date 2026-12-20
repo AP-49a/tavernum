@@ -8,9 +8,9 @@ The goal is to make everyday people operations easier for teams that currently r
 
 ## Current preview
 
-This repository contains a public marketing site, a workforce frontend, and a NestJS API. The connected app covers owner registration, sign-in, workspace onboarding, departments, and employee records backed by PostgreSQL.
+This repository contains a public marketing site, a workforce frontend, and a NestJS API. The connected app covers registration, sign-in, onboarding, departments, employee records, invitations, attendance, and shift scheduling backed by Supabase PostgreSQL.
 
-The development demo also covers attendance, scheduling, leave, illustrative payroll, the employee portal, and platform administration. These workflows use sample records.
+The development demo uses sample records for leave, illustrative payroll, platform administration, and attendance editing and corrections.
 
 ## Default technical architecture
 
@@ -30,25 +30,31 @@ The [technical architecture document](docs/Tavernum_Tech_Stack.md) defines the s
 | Frontend | `/forgot-password` | Demo password reset request |
 | Frontend | `/onboarding/:organizationId` | Workspace setup |
 | Frontend | `/workspace/:organizationId/dashboard` | Owner and manager workspace |
-| Frontend | `/employee/dashboard` | Employee portal demo |
+| Frontend | `/employee/dashboard` | Signed-in employee’s attendance, upcoming shifts and employment details |
 | Frontend | `/admin/dashboard` | Platform administration demo |
 
 Existing account URLs on the landing page redirect to the corresponding frontend routes. Pricing links carry the selected plan into registration.
 
 ## Run locally
 
-Use Node.js 22.13 or newer, pnpm 11.25.0, and Docker with Compose. With Docker running, start the connected app from PowerShell.
+Use Node.js 22.13 or newer, pnpm 11.25.0, and a [Supabase project](backend/README.md#supabase-database). Copy `backend/.env.example` to `backend/.env` if needed, then set `DATABASE_URL` to the Supabase **Session pooler** URI. From the repository root in PowerShell, run:
 
 ```powershell
 pnpm install --frozen-lockfile
-docker compose up -d --wait db
-if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 pnpm --filter @tavernum/backend db:deploy
 $env:VITE_ENABLE_MOCKS = 'false'
 pnpm dev
 ```
 
 `pnpm dev` starts the [landing page](http://localhost:5173/), [workforce app](http://localhost:5174/register), and [API](http://127.0.0.1:3000/api/v1/health). See the [backend README](backend/README.md) for independent startup, container options, and live tests.
+
+If you already had a local database, switching the URL connects Tavernum to the new project. Back up and transfer the existing records separately if you want them in Supabase.
+
+New employees get an ID such as `EMP-001` when saved. To give an employee access, open their profile and choose **Send invitation**. The onboarding wizard can also invite the first employee. Local development supports copying the invitation link. Set up [Resend delivery](backend/README.md#employee-invitations) to email it from Tavernum.
+
+Employees use **Check in** and **Check out** from their home page or **Attendance**. Owners see the records in **Attendance → Daily log** and **Monthly calendar**. The daily log also supports CSV export. Apply the database migration and run with `VITE_ENABLE_MOCKS=false` to use real records.
+
+Owners use **Shifts → Create shift** to assign a draft. They can reuse hours from **Templates**, review the week, and choose **Publish schedule**. Employees see their own published assignments on their home page or under **Shifts**. Publishing applies to the displayed week, and editing an assignment puts it back into draft until it is published again.
 
 To run the sample-data demo, set `$env:VITE_ENABLE_MOCKS = 'true'` and run `pnpm dev:web`. The two web apps run without PostgreSQL in this mode.
 
@@ -64,11 +70,14 @@ The apps build into their own `dist/` directories. To build one app, run `pnpm -
 
 ### Deploy the two apps
 
+For a free online demo, [render.yaml](render.yaml) defines one free Render web service with both web apps and the API on the same HTTPS origin. Create a separate Supabase project on the Free plan, connect the repository as a Render Blueprint, and enter the Supabase Session pooler URI as `DATABASE_URL` in Render. The service applies Prisma migrations at startup. Render’s free service sleeps after inactivity.
+
 Set these public origin variables at build time when using hosts other than the local defaults.
 
 | App | Variable | Local default |
 | --- | --- | --- |
 | `landing-page` | `VITE_APP_URL` | `http://localhost:5174` |
+| `landing-page` | `VITE_SITE_ORIGIN` | Optional locally. Set it to the public HTTPS origin when building for link previews. |
 | `frontend` | `VITE_MARKETING_URL` | `http://localhost:5173` |
 | `frontend` | `VITE_API_URL` | `/api/v1` |
 

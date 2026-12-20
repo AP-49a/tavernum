@@ -6,7 +6,9 @@ const status = z.enum(["Active", "Archived", "Invited"]);
 export const employeeInput = z.strictObject({
   name: text(100),
   email: z.string().trim().pipe(email),
-  code: text(40).transform((code) => code.toUpperCase()),
+  code: text(40)
+    .transform((code) => code.toUpperCase())
+    .optional(),
   designation: text(100),
   departmentId: opaqueId,
   joined: z.iso.date(),

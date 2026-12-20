@@ -9,6 +9,7 @@ import { AppModule } from "./app.module";
 import { cookieName } from "./auth/sessions";
 import { config } from "./config";
 import { DatabaseErrors } from "./database/database-errors";
+import { mountWebApps } from "./web-apps";
 
 async function bootstrap() {
   const env = config();
@@ -19,6 +20,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   if (env.TRUST_PROXY_HOPS) app.set("trust proxy", env.TRUST_PROXY_HOPS);
   app.use(helmet());
+  if (env.PUBLIC_WEB_ROOT) mountWebApps(app, env.PUBLIC_WEB_ROOT);
   app.use((request: Request, response: Response, next: NextFunction) => {
     response.setHeader("Cache-Control", "no-store");
     const origin = request.get("Origin");

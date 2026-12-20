@@ -62,7 +62,7 @@ function RouteEffects() {
   const { pathname, hash, key } = useLocation()
   useEffect(() => {
     const labels: Record<string, string> = { '/contact': 'Contact', '/privacy': 'Privacy policy', '/terms': 'Terms of service' }
-    document.title = pathname === '/' ? 'Tavernum — Where work comes together' : (labels[pathname] ?? 'Page not found') + ' | Tavernum'
+    document.title = pathname === '/' ? 'Tavernum — Workforce management for small businesses' : (labels[pathname] ?? 'Page not found') + ' | Tavernum'
   }, [pathname])
   useEffect(() => {
     if (!hash) { window.scrollTo({ top: 0, behavior: 'instant' }); return }

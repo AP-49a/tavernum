@@ -13,7 +13,7 @@
   margin: 42px auto 0;
 }
 .auth-content h1 {
-  font-size: clamp(40px, 5.1vw, 70px);
+  font-size: var(--type-display);
   line-height: 1;
   font-weight: 850;
   letter-spacing: -0.07em;
@@ -29,7 +29,7 @@
 .form-note {
   margin-top: 10px;
   color: #426152;
-  font-size: 12px;
+  font-size: var(--type-small);
 }
 .auth-content form {
   margin-top: 22px;
@@ -47,7 +47,7 @@
 .field label {
   display: block;
   margin-bottom: 5px;
-  font-size: 13px;
+  font-size: var(--type-small);
   font-weight: 750;
 }
 .field input,
@@ -59,7 +59,7 @@
   border-radius: 6px;
   padding: 7px 9px;
   color: var(--color-charcoal);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .field-input {
   position: relative;
@@ -76,13 +76,13 @@
   color: #3e6153;
 }
 .field [aria-invalid='true'] {
-  border-color: #a0322e;
+  border-color: var(--status-bad-ink);
 }
 .field-error {
   display: block;
-  color: #972b26;
+  color: var(--status-bad-ink);
   padding-top: 4px;
-  font-size: 12px;
+  font-size: var(--type-small);
 }
 .form-submit {
   width: 100%;
@@ -99,11 +99,11 @@
   display: block;
   margin-top: 10px;
   text-align: right;
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .auth-switch {
   margin-top: 15px;
-  font-size: 13px;
+  font-size: var(--type-small);
   color: var(--muted);
 }
 .auth-visual {
@@ -124,7 +124,7 @@
   height: 600px;
   top: -210px;
   right: -210px;
-  background: repeating-radial-gradient(circle, transparent 0 24px, #b3d4b432 25px 26px);
+  background: radial-gradient(circle, #a8c69838 0%, #a8c69830 22%, #a8c6981a 43%, #a8c69809 60%, transparent 72%);
   border-radius: 50%;
 }
 .auth-visual > div {
@@ -146,11 +146,11 @@
   color: #285140;
 }
 .form-success h2 {
-  font-size: 25px;
+  font-size: var(--type-heading);
   letter-spacing: -0.04em;
 }
 .form-success p {
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 
 .auth-visual .eyebrow {

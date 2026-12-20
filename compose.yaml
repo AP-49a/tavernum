@@ -1,34 +1,17 @@
 services:
-  db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-tavernum}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tavernum_local}
-      POSTGRES_DB: ${POSTGRES_DB:-tavernum}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - tavernum_db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
-      interval: 3s
-      timeout: 3s
-      retries: 15
   api:
     profiles: [api]
     build:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      DATABASE_URL: ${TAVERNUM_CONTAINER_DATABASE_URL:-postgresql://tavernum:tavernum_local@db:5432/tavernum}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the Supabase session pooler connection string}
       HOST: 0.0.0.0
       PORT: 3000
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5174,http://127.0.0.1:5174}
+      INVITE_FRONTEND_ORIGIN: ${INVITE_FRONTEND_ORIGIN:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      INVITE_FROM_EMAIL: ${INVITE_FROM_EMAIL:-}
       COOKIE_SECURE: 'false'
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - '127.0.0.1:3000:3000'
-volumes:
-  tavernum_db:

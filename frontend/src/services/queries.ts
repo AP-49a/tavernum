@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, clearCsrfToken } from './api-client'
 import type {
   Employee,
+  InvitationDelivery,
   ListFilters,
   ListResult,
   Organization,
@@ -9,6 +10,8 @@ import type {
   ResourceMap,
   Session,
   Summary,
+  TodayAttendance,
+  WeeklySchedule,
 } from './contracts'
 
 const sessionKey = ['session'] as const
@@ -28,18 +31,44 @@ export function useSession() {
   })
 }
 
+type AccountActionResult = {
+  session?: Session
+  message?: string
+  organizationId?: string
+}
+
 export function useAccountAction(path: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (body: Record<string, unknown>) =>
-      api<{ session?: Session; message?: string }>(path, { method: 'POST', body }),
-    onSuccess: async ({ session }) => {
-      if (!session) return
-      await client.cancelQueries({ queryKey: ['tenant'] })
-      client.removeQueries({ queryKey: ['tenant'] })
-      client.setQueryData(sessionKey, session)
+      api<AccountActionResult>(path, { method: 'POST', body }),
+    onSuccess: async (result) => {
+      if (result.session) {
+        await client.cancelQueries({ queryKey: ['tenant'] })
+        client.removeQueries({ queryKey: ['tenant'] })
+        client.setQueryData(sessionKey, result.session)
+      }
     },
   })
+}
+
+export function useCompleteOnboarding(orgId: string) {
+  const client = useQueryClient()
+  function openWorkspace(session: Session) {
+    void client.invalidateQueries({ queryKey: tenantKey(orgId) })
+    client.setQueryData(sessionKey, session)
+  }
+  const mutation = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      api<{ session: Session; invitation?: InvitationDelivery }>(tenantPath(orgId) + '/onboarding', {
+        method: 'POST',
+        body,
+      }),
+    onSuccess: ({ session, invitation }) => {
+      if (!invitation) openWorkspace(session)
+    },
+  })
+  return { mutation, openWorkspace }
 }
 
 export function useSignOut() {
@@ -66,15 +95,41 @@ export function tenantPath(id: string) {
 }
 export const tenantKey = (id: string) => ['tenant', id] as const
 
-export function useResource<K extends Resource>(orgId: string, resource: K, filters: ListFilters = {}) {
+export function useResource<K extends Resource>(
+  orgId: string,
+  resource: K,
+  filters: ListFilters = {},
+  options: { enabled?: boolean; refetchInterval?: number | false } = {},
+) {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(filters))
     if (value !== undefined && value !== '') search.set(key, String(value))
   return useQuery({
+    ...options,
     queryKey: [...tenantKey(orgId), resource, filters],
     queryFn: ({ signal }) =>
       api<ListResult<ResourceMap[K]>>(
         tenantPath(orgId) + '/' + resource + (search.size ? '?' + search : ''),
+        { signal },
+      ),
+  })
+}
+
+export function useTodayAttendance(orgId: string) {
+  return useQuery({
+    queryKey: [...tenantKey(orgId), 'attendance', 'today'],
+    queryFn: ({ signal }) => api<TodayAttendance>(tenantPath(orgId) + '/attendance/today', { signal }),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useWeeklySchedule(orgId: string, week: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: [...tenantKey(orgId), 'shifts', 'weekly', week],
+    queryFn: ({ signal }) =>
+      api<WeeklySchedule>(
+        tenantPath(orgId) + '/shifts' + (week ? '?week=' + encodeURIComponent(week) : ''),
         { signal },
       ),
   })
@@ -85,6 +140,18 @@ export function useEmployee(orgId: string, employeeId: string) {
     queryKey: [...tenantKey(orgId), 'employee', employeeId],
     queryFn: ({ signal }) =>
       api<Employee>(tenantPath(orgId) + '/employees/' + encodeURIComponent(employeeId), { signal }),
+  })
+}
+
+export function useInviteEmployee(orgId: string, employeeId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<InvitationDelivery>(
+        tenantPath(orgId) + '/employees/' + encodeURIComponent(employeeId) + '/invite',
+        { method: 'POST' },
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: tenantKey(orgId) }),
   })
 }
 

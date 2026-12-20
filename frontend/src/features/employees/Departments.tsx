@@ -98,7 +98,7 @@ export default function Departments() {
                       {assigned.map((person) => (
                         <tr key={person.id}>
                           <td>
-                            <Person name={person.name} detail={person.code} />
+                            <Person name={person.name} detail={<code>{person.code}</code>} />
                           </td>
                           <td>{person.designation}</td>
                           <td>

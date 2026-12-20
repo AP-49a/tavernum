@@ -213,6 +213,7 @@ export function makeTenant(id: string, name: string, count = 15): TenantData {
         title: 'Attendance review is due',
         detail: 'Review any missing entries before the next pay period.',
         date: '2026-12-11',
+        dueDate: '2026-12-16',
         read: true,
       },
     ],

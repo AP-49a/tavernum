@@ -13,14 +13,15 @@ import { ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { BodySchema, read } from "../validation";
-import { loginInput, registerInput } from "./auth-input";
-import { AuthService } from "./auth.service";
 import {
-  cookieName,
-  SessionGuard,
-  Sessions,
-  type AuthRequest,
-} from "./sessions";
+  acceptInvitationInput,
+  invitationInput,
+  loginInput,
+  registerInput,
+} from "./auth-input";
+import { AuthService } from "./auth.service";
+import { Invitations } from "./invitations";
+import { cookieName, SessionGuard, Sessions, type AuthRequest } from "./sessions";
 
 @ApiTags("Sessions")
 @Controller("auth")
@@ -74,6 +75,33 @@ class AuthController {
     return this.auth.sessionFor(request.auth.userId);
   }
 
+  @Post("invite/preview")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @BodySchema(invitationInput)
+  previewInvitation(@Body() body: unknown) {
+    return this.auth.previewInvitation(read(invitationInput, body).token);
+  }
+
+  @Post("invite")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @BodySchema(acceptInvitationInput)
+  async acceptInvitation(
+    @Body() body: unknown,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { token, password } = read(acceptInvitationInput, body);
+    const { session, credential, organizationId } = await this.auth.acceptInvitation(
+      token,
+      password,
+      request,
+    );
+    this.sessions.setCookie(response, credential);
+    return { session, organizationId };
+  }
+
   @Post("logout")
   @HttpCode(204)
   @UseGuards(SessionGuard)
@@ -88,7 +116,7 @@ class AuthController {
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, Sessions, SessionGuard],
-  exports: [AuthService, Sessions, SessionGuard],
+  providers: [AuthService, Invitations, Sessions, SessionGuard],
+  exports: [AuthService, Invitations, Sessions, SessionGuard],
 })
 export class AuthModule {}

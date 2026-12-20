@@ -35,7 +35,7 @@ test('creates an employee, assigns and publishes a shift, and reviews leave', as
   await page.getByRole('link', { name: 'Add employee' }).click()
   await page.getByLabel('Full name').fill('Riya Sethi')
   await page.getByLabel('Work email').fill('riya@example.test')
-  await page.getByLabel('Employee ID').fill('JUN-900')
+  await expect(page.getByText('Tavernum assigns an employee ID', { exact: false })).toBeVisible()
   await page.getByLabel('Designation').fill('Support Associate')
   await page.getByLabel('Department', { exact: true }).selectOption('ops')
   await page.getByRole('button', { name: 'Create employee' }).click()

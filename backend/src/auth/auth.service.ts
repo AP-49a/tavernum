@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { Algorithm, hash, verify } from "@node-rs/argon2";
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import { Database } from "../database/database";
 import type { Prisma } from "../generated/prisma/client";
 import type { Login, Registration } from "./auth-input";
 import { Sessions } from "./sessions";
+import { lockEmployee } from "../employees/employee-lock";
+import { Invitations } from "./invitations";
 
 const hashing = {
   algorithm: Algorithm.Argon2id,
@@ -18,7 +20,7 @@ const userSelection = {
   email: true,
   memberships: {
     orderBy: { organizationId: "asc" },
-    include: { organization: true },
+    include: { organization: true, employee: { select: { status: true } } },
   },
 } satisfies Prisma.UserSelect;
 
@@ -29,6 +31,7 @@ export class AuthService {
   constructor(
     private readonly db: Database,
     private readonly sessions: Sessions,
+    private readonly invitations: Invitations,
   ) {}
 
   async register(input: Registration, request: Request) {
@@ -84,6 +87,80 @@ export class AuthService {
     });
   }
 
+  async previewInvitation(token: string) {
+    const { employee } = await this.invitations.find(this.db, token);
+    const user = await this.db.user.findUnique({
+      where: { email: employee.email },
+      select: { id: true },
+    });
+    return {
+      email: employee.email,
+      organization: employee.organization.name,
+      existingAccount: Boolean(user),
+    };
+  }
+
+  async acceptInvitation(token: string, password: string, request: Request) {
+    const { employee } = await this.invitations.find(this.db, token);
+    const existing = await this.db.user.findUnique({
+      where: { email: employee.email },
+    });
+    if (existing && !(await verify(existing.passwordHash, password))) {
+      throw new UnauthorizedException(
+        "Enter the password for your existing Tavernum account.",
+      );
+    }
+    const passwordHash = existing ? undefined : await hash(password, hashing);
+
+    return this.db.$transaction(async (db) => {
+      await lockEmployee(db, employee.organizationId, employee.id);
+      const current = await this.invitations.find(db, token);
+      const {
+        id: employeeId,
+        organizationId,
+        departmentId,
+        email,
+        name,
+      } = current.employee;
+      const user =
+        existing ??
+        (await db.user.create({ data: { name, email, passwordHash: passwordHash! } }));
+      const member = await db.membership.findUnique({
+        where: { userId_organizationId: { userId: user.id, organizationId } },
+      });
+      if (member)
+        throw new ConflictException("This account already belongs to the workspace.");
+      await db.membership.create({
+        data: {
+          userId: user.id,
+          organizationId,
+          role: "employee",
+          employeeId,
+          departmentId,
+        },
+      });
+      await db.employee.update({
+        where: { id: employeeId },
+        data: { status: "Active" },
+      });
+      await db.employeeInvitation.delete({ where: { employeeId } });
+      await db.auditEvent.create({
+        data: {
+          actorId: user.id,
+          organizationId,
+          subjectId: employeeId,
+          action: "employee.invitation_accepted",
+        },
+      });
+      const credential = await this.sessions.issue(db, user.id, request);
+      return {
+        session: await this.sessionFor(user.id, db),
+        credential,
+        organizationId,
+      };
+    });
+  }
+
   async sessionFor(userId: string, db: Prisma.TransactionClient = this.db) {
     const user = await db.user.findUnique({
       where: { id: userId },
@@ -94,14 +171,19 @@ export class AuthService {
       name: user.name,
       email: user.email,
       platformAdmin: false,
-      memberships: user.memberships.map((member) => ({
-        organizationId: member.organizationId,
-        organization: member.organization.name,
-        role: member.role,
-        employeeId: member.employeeId ?? "",
-        ...(member.departmentId ? { departmentId: member.departmentId } : {}),
-        onboarded: Boolean(member.organization.onboardedAt),
-      })),
+      memberships: user.memberships
+        .filter(
+          (member) =>
+            member.role !== "employee" || member.employee?.status === "Active",
+        )
+        .map((member) => ({
+          organizationId: member.organizationId,
+          organization: member.organization.name,
+          role: member.role,
+          employeeId: member.employeeId ?? "",
+          ...(member.departmentId ? { departmentId: member.departmentId } : {}),
+          onboarded: Boolean(member.organization.onboardedAt),
+        })),
     };
   }
 }

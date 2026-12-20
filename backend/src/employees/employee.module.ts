@@ -11,15 +11,12 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiCookieAuth, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { AuthModule } from "../auth/auth.module";
 import { cookieName, SessionGuard, type AuthRequest } from "../auth/sessions";
 import { BodySchema, opaqueId, read } from "../validation";
 import { WorkspaceModule } from "../workspace/workspace.module";
-import {
-  employeeFilters,
-  employeeInput,
-  employeePatch,
-} from "./employee-input";
+import { employeeFilters, employeeInput, employeePatch } from "./employee-input";
 import { EmployeeService } from "./employee.service";
 
 @ApiTags("Employees")
@@ -92,6 +89,20 @@ class EmployeeController {
       read(opaqueId, id),
       read(opaqueId, employeeId),
       read(employeePatch, body),
+    );
+  }
+
+  @Post(":employeeId/invite")
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  invite(
+    @Param("organizationId") id: string,
+    @Param("employeeId") employeeId: string,
+    @Req() request: AuthRequest,
+  ) {
+    return this.employees.invite(
+      request.auth.userId,
+      read(opaqueId, id),
+      read(opaqueId, employeeId),
     );
   }
 }

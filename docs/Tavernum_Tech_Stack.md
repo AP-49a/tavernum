@@ -113,7 +113,7 @@ Treat the tree as a target architecture, not a requirement to generate empty fol
 | Forms and validation | React Hook Form, Zod |
 | Backend | Node.js LTS, NestJS with Express adapter |
 | API | Versioned REST, OpenAPI documentation |
-| Database | PostgreSQL |
+| Database | PostgreSQL hosted on Supabase |
 | ORM | Prisma and tracked migrations |
 | Authentication | Server-side sessions, secure cookies, Argon2id |
 | Testing | Vitest for web/shared code, NestJS-compatible unit/integration tests, Playwright E2E |
@@ -130,7 +130,7 @@ Use supported stable versions, pin the package manager and commit the lockfile. 
 - `backend`: authoritative authentication, authorization, business logic, database access, reports and integrations. No presentation code.
 - `packages`: shared UI primitives, brand tokens, validation and API contracts. Do not share private database entities as public response types.
 
-Suggested local ports: landing page 5173, frontend 5174, API 3000, PostgreSQL 5432. Suggested production topology: `tavernum.example` for marketing, `app.tavernum.example` for the application, and `/api` proxied to the backend on the app origin. These are placeholders, not registered domains. A same-origin API proxy simplifies cookie security; if using a separate API origin, configure explicit credentialed CORS and CSRF protections.
+Suggested local ports are 5173 for the landing page, 5174 for the frontend, and 3000 for the API. NestJS connects to Supabase using its Session pooler. Suggested production topology: `tavernum.example` for marketing, `app.tavernum.example` for the application, and `/api` proxied to the backend on the app origin. A same-origin API proxy simplifies cookie security; if using a separate API origin, configure explicit credentialed CORS and CSRF protections.
 
 ## 5. Backend architecture and data integrity
 
@@ -160,7 +160,7 @@ Store timestamps consistently in UTC and retain the organization's timezone for 
 | Landing page | Cloudflare Pages |
 | Frontend | Cloudflare Pages, separate project |
 | Backend | Render, Docker deployment |
-| PostgreSQL | Neon or another managed PostgreSQL provider |
+| PostgreSQL | Supabase |
 | Optional Redis | Upstash, verify BullMQ compatibility before use |
 | Optional file storage | Cloudflare R2 |
 | Optional transactional email | Resend |
@@ -171,7 +171,7 @@ Provider choices and prices are not verified or binding. Use free tiers only for
 
 ## 8. Developer workflow
 
-Configure root scripts for `dev`, `build`, `lint`, `typecheck` and `test`, plus individual application scripts. Provide commands to start each app independently. Use Docker Compose for local PostgreSQL; do not require cloud accounts for local development. Document database setup, migration and seed commands. Seed only fictional employee and organization data. Use `.env.example` files where needed and validate configuration at startup.
+Configure root scripts for `dev`, `build`, `lint`, `typecheck` and `test`, plus individual application scripts. Provide commands to start each app independently. Connected development uses a dedicated Supabase project. The frontend sample-data demo can run offline. Document database setup, migration and seed commands. Seed only fictional employee and organization data. Use `.env.example` files where needed and validate configuration at startup.
 
 CI must install from the lockfile, lint, typecheck, test and build all affected applications. Run backend integration tests against an isolated test database. Include end-to-end coverage for onboarding, attendance, leave approval and tenant isolation. Never run destructive migrations against production automatically without an appropriate release procedure.
 

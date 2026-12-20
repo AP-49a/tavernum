@@ -26,7 +26,7 @@ Tavernum/
 └── compose.yaml
 ```
 
-Use pnpm workspaces. Keep each application independently buildable and deployable. Local defaults: landing page 5173, frontend 5174, backend 3000, PostgreSQL 5432. Configure URLs via environment variables; marketing CTAs link to frontend authentication. Do not implement backend services in this phase.
+Use pnpm workspaces. Keep each application independently buildable and deployable. Local ports are 5173 for the landing page, 5174 for the frontend, and 3000 for the backend. The backend connects to a hosted Supabase database. Configure URLs via environment variables; marketing CTAs link to frontend authentication. Do not implement backend services in this phase.
 
 ## 3. Technology stack
 

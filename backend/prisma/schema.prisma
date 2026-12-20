@@ -55,12 +55,14 @@ model Organization {
   leavePolicy      String       @default("")
   attendancePolicy String       @default("")
   onboardedAt      DateTime?    @db.Timestamptz(3)
+  employeeSequence Int          @default(0)
   createdAt        DateTime     @default(now()) @db.Timestamptz(3)
   memberships      Membership[]
   departments      Department[]
   employees        Employee[]
   holidays         Holiday[]
   auditEvents      AuditEvent[]
+  shiftTemplates   ShiftTemplate[]
 }
 
 model Membership {
@@ -107,12 +109,74 @@ model Employee {
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   department     Department     @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
   memberships    Membership[]
+  invitation     EmployeeInvitation?
+  attendance     AttendanceRecord[]
+  shifts         ShiftAssignment[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
   @@unique([organizationId, email])
   @@index([organizationId, departmentId, status])
   @@index([organizationId, name, id])
+}
+
+model EmployeeInvitation {
+  employeeId String   @id
+  tokenHash  String   @unique
+  expiresAt  DateTime @db.Timestamptz(3)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model AttendanceRecord {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  workDate       DateTime @db.Date
+  checkIn        DateTime @db.Timestamptz(3)
+  checkOut       DateTime? @db.Timestamptz(3)
+  employee       Employee @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, employeeId, workDate])
+  @@index([organizationId, workDate])
+}
+
+enum ShiftStatus {
+  Draft
+  Published
+}
+
+enum ShiftTemplateColor {
+  sage
+  gold
+}
+
+model ShiftAssignment {
+  id             String      @id @default(cuid())
+  organizationId String
+  employeeId     String
+  workDate       DateTime    @db.Date
+  title          String
+  startMinute    Int
+  endMinute      Int
+  status         ShiftStatus @default(Draft)
+  revision       Int         @default(1)
+  employee       Employee    @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, workDate])
+  @@index([organizationId, employeeId, workDate])
+}
+
+model ShiftTemplate {
+  id             String             @id @default(cuid())
+  organizationId String
+  title          String
+  startMinute    Int
+  endMinute      Int
+  color          ShiftTemplateColor @default(sage)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, title])
 }
 
 model Holiday {

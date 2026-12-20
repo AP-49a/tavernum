@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowDownRight, ArrowUpRight, Bell, CalendarDays, Check, ChevronDown, CircleHelp,
   Clock3, LayoutGrid, Search, Settings, Users, Wallet,
@@ -67,7 +67,7 @@ export function Leave({ interactive = false }: { interactive?: boolean }) {
   return <div className="widget leave">
     <div className="widget-head"><strong>Leave request</strong><CalendarDays size={15} /></div>
     <div className="pay-employee"><Avatar person={people[3]} /><div><b>Isha Kapoor</b><small>Annual leave · 17–18 August</small></div></div>
-    {interactive && !decision ? <div className="leave-actions"><button type="button" onClick={() => setDecision('declined')}>Decline</button><button type="button" onClick={() => setDecision('approved')}>Approve</button></div> : <div className="leave-actions"><span className="pill" role="status">{decision ? 'Request ' + decision : 'Approved'}</span>{decision && <button type="button" onClick={() => setDecision(null)}>Reset</button>}</div>}
+    {interactive && !decision ? <div className="leave-actions"><button type="button" onClick={() => setDecision('declined')}>Decline</button><button type="button" onClick={() => setDecision('approved')}>Approve</button></div> : <div className="leave-actions"><span className={decision === 'declined' ? 'pill pill-error' : 'pill'} role="status">{decision ? 'Request ' + decision : 'Approved'}</span>{decision && <button type="button" onClick={() => setDecision(null)}>Reset</button>}</div>}
   </div>
 }
 
@@ -109,11 +109,11 @@ export function Dashboard({ view = 'Overview', compact = false, onViewChange }: 
       </aside>
       <div className="dash-main">
         <div className="dash-top"><span>Workspace <ArrowDownRight size={10} /> {view}</span><span><Bell size={13} /><Avatar person={people[0]} /></span></div>
-        <AnimatePresence mode="wait" initial={false}><motion.div key={view} className="dash-content" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.15 }}>
+        <motion.div key={view} className="dash-content" initial={reduceMotion || view === 'Overview' ? false : { y: 4 }} animate={{ y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.16, ease: 'easeOut' }}>
           <div className="dash-greeting"><div><h3>{view === 'Overview' ? 'Workforce overview' : view}</h3><p>{view === 'Overview' ? 'Here’s what’s happening with your team today.' : 'Juniper Studio · Sample data'}</p></div><span className="dash-date"><CalendarDays size={12} /> 10 August 2026</span></div>
           <DashboardContent view={view} compact={compact} />
           {compact && <div className="widget dash-team"><div><strong>Team activity</strong><small>Latest check-ins</small></div><div className="avatar-stack">{people.slice(0, 4).map(person => <Avatar key={person.name} person={person} />)}</div></div>}
-        </motion.div></AnimatePresence>
+        </motion.div>
       </div>
     </div>
   </div>

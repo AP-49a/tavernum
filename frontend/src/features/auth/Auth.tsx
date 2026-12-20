@@ -3,15 +3,17 @@ import { ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { Eyebrow } from '@tavernum/ui/components'
 import { plans } from '@tavernum/ui/demo-plans'
 import { AuthLayout } from '../../layouts/AuthLayout'
 import { Feedback } from '../../components/ui'
 import { useAccountAction } from '../../services/queries'
-import { messageFor } from '../../services/api-client'
+import { api, messageFor } from '../../services/api-client'
 import { sessionHome } from '../../app/guards'
 import { authSchema, type AuthMode } from './schema'
 import { demoEnabled } from '../../services/mode'
+import { membershipHome } from '../../utils/permissions'
 
 type Field = { name: string; label: string; type?: string; autocomplete?: string; options?: string[] }
 const email: Field = { name: 'email', label: 'Work email', type: 'email', autocomplete: 'email' }
@@ -93,14 +95,38 @@ const demoRoles = [
 ]
 
 export default function Auth({ mode }: { mode: AuthMode }) {
-  const { title, description, action, fields } = content[mode]
+  const { title, description, action, fields: defaultFields } = content[mode]
   const [visible, setVisible] = useState(false)
   const done = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
   const { token: inviteToken } = useParams()
-  const token = inviteToken ?? params.get('token') ?? ''
+  const token = inviteToken ?? (mode === 'invite' ? location.hash.slice(1) : params.get('token')) ?? ''
+  const liveInvite = !demoEnabled && mode === 'invite'
+  const validInvite = /^[A-Za-z0-9_-]{43}$/.test(token)
+  const preview = useQuery({
+    queryKey: ['invitation-preview', token],
+    queryFn: ({ signal }) =>
+      api<{ email: string; organization: string; existingAccount: boolean }>('/auth/invite/preview', {
+        method: 'POST',
+        body: { token },
+        signal,
+      }),
+    enabled: liveInvite && validInvite,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const fields = liveInvite
+    ? [
+        {
+          ...password,
+          label: preview.data?.existingAccount ? 'Current Tavernum password' : 'Create a password',
+          autocomplete: preview.data?.existingAccount ? 'current-password' : 'new-password',
+        },
+      ]
+    : defaultFields
   const plan = plans.find((item) => item.name === params.get('plan'))
   const mutation = useAccountAction('/auth/' + mode)
   const {
@@ -108,7 +134,7 @@ export default function Auth({ mode }: { mode: AuthMode }) {
     handleSubmit,
     formState: { errors },
   } = useForm<Record<string, string>>({
-    resolver: zodResolver(authSchema(mode)),
+    resolver: zodResolver(authSchema(mode, liveInvite)),
     defaultValues: Object.fromEntries(fields.map((field) => [field.name, ''])),
   })
   const requiresToken = ['reset-password', 'verify-email', 'invite'].includes(mode)
@@ -130,7 +156,12 @@ export default function Auth({ mode }: { mode: AuthMode }) {
       },
       {
         onSuccess: (result) => {
-          if (result.session) navigate(sessionHome(result.session), { replace: true })
+          if (result.session) {
+            const invited = result.session.memberships.find(
+              (member) => member.organizationId === result.organizationId,
+            )
+            navigate(invited ? membershipHome(invited) : sessionHome(result.session), { replace: true })
+          }
         },
       },
     )
@@ -141,6 +172,11 @@ export default function Auth({ mode }: { mode: AuthMode }) {
       <Eyebrow>{mode === 'register' ? 'Create a business workspace' : 'Tavernum workspace'}</Eyebrow>
       <h1>{title}</h1>
       <p>{description}</p>
+      {liveInvite && preview.data && (
+        <p className="form-note">
+          {preview.data.organization} invited <strong>{preview.data.email}</strong> to join.
+        </p>
+      )}
       {demoEnabled && <p className="form-note">Development demo. Use sample details.</p>}
       {mode === 'login' && Boolean((location.state as { expired?: boolean } | null)?.expired) && (
         <p className="form-note" role="status">
@@ -150,11 +186,8 @@ export default function Auth({ mode }: { mode: AuthMode }) {
       {plan && mode === 'register' && (
         <p className="form-note">Selected plan · {plan.name} (illustrative)</p>
       )}
-      {!demoEnabled && mode !== 'login' && mode !== 'register' ? (
-        <Feedback>
-          Email recovery and invitations are available in the development demo. This workspace connection
-          supports registration and sign-in.
-        </Feedback>
+      {!demoEnabled && mode !== 'login' && mode !== 'register' && !liveInvite ? (
+        <Feedback>Email recovery is available in the development demo.</Feedback>
       ) : mutation.data?.message ? (
         <div className="form-success" tabIndex={-1} role="status" ref={done}>
           <CheckCircle2 size={26} />
@@ -170,6 +203,14 @@ export default function Auth({ mode }: { mode: AuthMode }) {
         </div>
       ) : requiresToken && !token ? (
         <Feedback error>This link is missing its token. Request a new link to continue.</Feedback>
+      ) : liveInvite && !validInvite ? (
+        <Feedback error>
+          This invitation link is invalid. Ask your workspace owner for a new link.
+        </Feedback>
+      ) : liveInvite && preview.isError ? (
+        <Feedback error>{messageFor(preview.error)}</Feedback>
+      ) : liveInvite && !preview.data ? (
+        <p role="status">Checking your invitation…</p>
       ) : (
         <form noValidate onSubmit={handleSubmit(submit)}>
           <div className={'form-fields ' + (mode === 'register' ? 'form-fields-register' : '')}>
@@ -237,7 +278,7 @@ export default function Auth({ mode }: { mode: AuthMode }) {
             className="button button-primary form-submit"
             disabled={mutation.isPending}
           >
-            {mutation.isPending ? 'Please wait…' : action}
+            {mutation.isPending ? 'Please wait…' : liveInvite ? 'Accept invitation' : action}
             <ArrowRight size={17} />
           </button>
         </form>

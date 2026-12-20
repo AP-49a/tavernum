@@ -40,13 +40,13 @@ export function AttendanceTrend({ rows }: { rows: Summary['week'] }) {
             axisLine={false}
             tickLine={false}
             tickMargin={11}
-            tick={{ fill: '#56655e', fontSize: 12 }}
+            tick={{ fill: 'var(--muted)', fontSize: 'var(--type-small)', fontWeight: 550 }}
           />
           <YAxis
             allowDecimals={false}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: '#56655e', fontSize: 11 }}
+            tick={{ fill: 'var(--muted)', fontSize: 'var(--type-small)', fontWeight: 550 }}
             width={36}
           />
           <Tooltip />
@@ -72,6 +72,33 @@ export function AttendanceTrend({ rows }: { rows: Summary['week'] }) {
         </AreaChart>
       </ResponsiveContainer>
     </div>
+  )
+}
+
+function TodayShifts({ shifts, to }: { shifts: Summary['shifts']; to: string }) {
+  return (
+    <Panel
+      title="Today’s shifts"
+      detail="Published assignments"
+      action={<ActionLink to={to}>Schedule</ActionLink>}
+    >
+      {shifts.length ? (
+        <div className="dashboard-list">
+          {shifts.map((shift) => (
+            <div key={shift.id}>
+              <span className="shift-edge" />
+              <div>
+                <strong>{shift.employee}</strong>
+                <small>{shift.title}</small>
+              </div>
+              <span>{shift.time}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty title="No published shifts" detail="Published assignments will appear here." />
+      )}
+    </Panel>
   )
 }
 
@@ -136,6 +163,16 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 </Panel>
+                <Panel
+                  title="Present today"
+                  detail="Employees with a recorded check-in"
+                  action={<ActionLink to={path('attendance/daily')}>Attendance log</ActionLink>}
+                >
+                  <div className="pay-snapshot">
+                    <strong>{data.current.present}</strong>
+                  </div>
+                </Panel>
+                <TodayShifts shifts={data.shifts} to={path('shifts')} />
                 {data.holidays.length > 0 && (
                   <Panel title="Upcoming holidays">
                     <div className="dashboard-list">
@@ -219,31 +256,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
                 </Panel>
-                <Panel
-                  title="Today’s shifts"
-                  detail="Published assignments"
-                  action={<ActionLink to={path('shifts')}>Schedule</ActionLink>}
-                >
-                  {data.shifts.length ? (
-                    <div className="dashboard-list">
-                      {data.shifts.map((shift) => (
-                        <div key={shift.id}>
-                          <span className="shift-edge" />
-                          <div>
-                            <strong>{shift.employee}</strong>
-                            <small>{shift.title}</small>
-                          </div>
-                          <span>{shift.time}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <Empty
-                      title="No published shifts"
-                      detail="Published assignments will appear here."
-                    />
-                  )}
-                </Panel>
+                <TodayShifts shifts={data.shifts} to={path('shifts')} />
               </div>
               <div className="dashboard-grid dashboard-grid-lower">
                 <Panel
@@ -260,6 +273,9 @@ export default function DashboardPage() {
                           <div>
                             <strong>{item.title}</strong>
                             <small>{item.detail}</small>
+                            {item.dueDate && (
+                              <small className="due-date">Due {formatDate(item.dueDate)}</small>
+                            )}
                           </div>
                           <span>{formatDate(item.date, { day: 'numeric', month: 'short' })}</span>
                         </div>

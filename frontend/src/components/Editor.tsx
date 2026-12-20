@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -41,6 +41,7 @@ export function Editor({
   pending = false,
   error,
   validate,
+  secondaryActions,
 }: {
   fields: Field[]
   initial?: FormValues
@@ -49,6 +50,7 @@ export function Editor({
   pending?: boolean
   error?: string
   validate?: (values: FormValues) => string | undefined
+  secondaryActions?: ReactNode
 }) {
   const formId = useId()
   const {
@@ -94,7 +96,12 @@ export function Editor({
             ) : field.type === 'textarea' ? (
               <textarea {...attributes} rows={3} maxLength={600} />
             ) : (
-              <input {...attributes} type={field.type ?? 'text'} maxLength={180} />
+              <input
+                {...attributes}
+                className={field.name === 'code' ? 'identifier' : undefined}
+                type={field.type ?? 'text'}
+                maxLength={180}
+              />
             )}
             {issue && (
               <small className="app-field-error" id={attributes.id + '-error'}>
@@ -107,6 +114,7 @@ export function Editor({
       {errors.form?.message && <Feedback error>{errors.form.message}</Feedback>}
       {error && <Feedback error>{error}</Feedback>}
       <div className="app-form-actions">
+        {secondaryActions}
         <button type="submit" className="app-button" disabled={pending}>
           {pending ? 'Saving…' : action}
         </button>

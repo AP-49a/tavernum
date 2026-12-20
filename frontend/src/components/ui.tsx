@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { AlertCircle, ChevronRight, Inbox, LoaderCircle, X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { messageFor } from '../services/api-client'
@@ -11,7 +11,7 @@ export function PageHeading({
   actions,
 }: {
   title: string
-  description?: string
+  description?: ReactNode
   actions?: ReactNode
 }) {
   return (
@@ -83,7 +83,7 @@ export function Status({ value }: { value: string }) {
   )
 }
 
-export function Person({ name, detail }: { name: string; detail?: string }) {
+export function Person({ name, detail }: { name: string; detail?: ReactNode }) {
   const initials = name
     .split(' ')
     .slice(0, 2)
@@ -97,6 +97,21 @@ export function Person({ name, detail }: { name: string; detail?: string }) {
       <span>
         <strong>{name}</strong>
         {detail && <small>{detail}</small>}
+      </span>
+    </span>
+  )
+}
+
+export function FileName({ name }: { name: string }) {
+  const characters = Array.from(name)
+  return (
+    <span className="file-name" title={name}>
+      <span className="sr-only">{name}</span>
+      <span className="file-name-start" aria-hidden="true">
+        {characters.slice(0, -13).join('')}
+      </span>
+      <span className="file-name-end" aria-hidden="true">
+        {characters.slice(-13).join('')}
       </span>
     </span>
   )
@@ -187,17 +202,40 @@ export function Table({
 }) {
   return (
     <div className="app-table-overflow" tabIndex={0} role="region" aria-label={label}>
-      <table className="app-table">
-        <thead>
-          <tr>
+      <table className="app-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map((column) => (
-              <th scope="col" key={column} aria-label={column || 'Actions'}>
+              <th scope="col" role="columnheader" key={column} aria-label={column || 'Actions'}>
                 {column}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody role="rowgroup">
+          {Children.map(children, (row) => {
+            if (!isValidElement<{ children: ReactNode; role?: string }>(row) || row.type !== 'tr')
+              return row
+            return cloneElement(
+              row,
+              { role: 'row' },
+              Children.map(row.props.children, (cell, index) => {
+                if (
+                  !isValidElement<{ children?: ReactNode; role?: string; 'data-label'?: string }>(
+                    cell,
+                  ) ||
+                  cell.type !== 'td'
+                )
+                  return cell
+                return cloneElement(
+                  cell,
+                  { role: 'cell', 'data-label': columns[index] ?? '' },
+                  <div className="app-cell-content">{cell.props.children}</div>,
+                )
+              }),
+            )
+          })}
+        </tbody>
       </table>
     </div>
   )

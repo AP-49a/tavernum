@@ -34,7 +34,7 @@ The demo uses fictional, in-memory records. Reloading or opening a new tab start
 
 | Area                | Implemented preview                                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account             | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/invite/:token`, `/select-workspace`, `/onboarding/:organizationId`     |
+| Account             | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/invite`, `/select-workspace`, `/onboarding/:organizationId` |
 | Workspace           | `/workspace/:organizationId/dashboard`, employee search and profiles, add/edit/archive, invitation status, department creation and assigned team views  |
 | Operations          | Attendance log and calendar, correction review, weekly shifts and draft publishing, templates and overlap feedback, leave review, balances and holidays |
 | Finance and reports | Role-gated sample payroll runs, attendance and exception review, illustrative payslips, and basic attendance, working-hours and workforce reports       |
@@ -42,11 +42,17 @@ The demo uses fictional, in-memory records. Reloading or opening a new tab start
 | Administration      | `/admin/dashboard`, organization/account directories, and simulated system status                                                                       |
 | Settings            | Profile display name, organization details, working hours, attendance and leave policies, plus read and unread notification states                      |
 
-Deferred capabilities include multi-location management, tasks, announcements and documents, shift exchanges, advanced reporting, subscription billing, recruitment, and PWA. Payroll structures, salary configuration, statutory workflows, platform account mutations, security settings, and email delivery depend on the backend. The demo invitation and verification links use `demo-token` to demonstrate link handling.
+Deferred capabilities include multi-location management, tasks, announcements and documents, shift exchanges, advanced reporting, subscription billing, recruitment, and PWA. Payroll structures, salary configuration, statutory workflows, platform account mutations, and security settings depend on the backend. The demo invitation and verification links use `demo-token` to demonstrate link handling.
 
 ## API integration
 
 The [client and query modules](src/services/) use credentialed requests and accept a CSRF token from an `X-CSRF-Token` response header for subsequent mutations. The connected mode exposes workspace and employee screens supported by the [NestJS API](../backend/README.md). Other workforce modules use the sample-data demo. The handlers in [src/mocks](src/mocks/) run only in mock-enabled development.
+
+In connected mode, owners can send real invitations and employees can sign in and see their own employment details. See [delivery settings](../backend/README.md#employee-invitations) to send email or share an invitation link.
+
+Connected attendance reuses the employee workday card, personal history, and owner’s daily log and monthly calendar. The daily log refreshes while open and supports CSV export. Manual attendance editing and correction requests are available in the sample-data demo.
+
+Connected shift scheduling uses the weekly grid, assignment form, templates, and availability view. Owners save drafts and publish the selected week. Employees see their own published assignments on Home and **Shifts**.
 
 The signed-in demo uses resource-specific query keys containing the organization ID. Global UI state is limited to the sidebar preference. Employee, payroll and authentication data stay out of localStorage. The interface displays times in the organization timezone and exchanges money as integer paise. Production hosts should serve `index.html` for frontend routes and route `/api/v1` to the API or set `VITE_API_URL` at build time.
 
@@ -63,4 +69,4 @@ pnpm --filter @tavernum/frontend test:e2e
 pnpm --filter @tavernum/frontend build
 ```
 
-The demo Playwright suite starts an isolated frontend on port 5184. The `test:live` suite uses port 5185 and an isolated API and PostgreSQL instance. See the [backend test setup](../backend/README.md#verify-against-an-isolated-database). Set `TAVERNUM_BROWSER_CHANNEL=msedge` to use a locally installed Edge browser. The production build writes to `frontend/dist/`.
+The demo Playwright suite starts an isolated frontend on port 5184. The `test:live` suite uses port 5185, an isolated API, and a separate hosted Supabase project. See the [backend test setup](../backend/README.md#verify-against-an-isolated-database). Set `TAVERNUM_BROWSER_CHANNEL=msedge` to use a locally installed Edge browser. The production build writes to `frontend/dist/`.

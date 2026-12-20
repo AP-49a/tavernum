@@ -100,6 +100,7 @@ function AppRouter() {
             <Route path="/reset-password" element={<Auth key="reset" mode="reset-password" />} />
             <Route path="/verify-email" element={<Auth key="verify" mode="verify-email" />} />
             <Route path="/invite/:token" element={<Auth key="invite" mode="invite" />} />
+            <Route path="/invite" element={<Auth key="invite" mode="invite" />} />
             <Route
               path="/select-workspace"
               element={
@@ -135,10 +136,10 @@ function AppRouter() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="employees/*" element={<Employees />} />
               <Route path="departments/*" element={<Departments />} />
+              <Route path="attendance/*" element={<Attendance />} />
+              <Route path="shifts/*" element={<Shifts />} />
               {demoEnabled && (
                 <>
-                  <Route path="attendance/*" element={<Attendance />} />
-                  <Route path="shifts/*" element={<Shifts />} />
                   <Route path="leave/*" element={<Leave />} />
                   <Route path="payroll/*" element={<PayrollGate />} />
                   <Route path="reports/*" element={<Reports />} />

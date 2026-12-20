@@ -17,7 +17,13 @@ export type Employee = {
   designation: string
   status: 'Active' | 'Archived' | 'Invited'
   joined: string
+  hasAccount?: boolean
+  invitationExpiresAt?: string
 }
+export type InvitationDelivery = {
+  employeeId: string
+  expiresAt: string
+} & ({ delivery: 'sent' } | { delivery: 'manual' | 'failed'; url: string })
 export type Department = { id: string; name: string; manager: string; description: string }
 export const attendanceStatuses = [
   'Present',
@@ -32,12 +38,14 @@ export type AttendanceStatus = (typeof attendanceStatuses)[number]
 export type Attendance = {
   id: string
   employeeId: string
+  employeeName?: string
   date: string
   checkIn: string
   checkOut: string
   breakMinutes: number
   status: AttendanceStatus
 }
+export type TodayAttendance = { date: string; timezone: string; entry: Attendance | null }
 export type Correction = {
   id: string
   employeeId: string
@@ -49,11 +57,13 @@ export type Correction = {
 export type Shift = {
   id: string
   employeeId: string
+  employeeName?: string
   title: string
   date: string
   start: string
   end: string
   status: 'Draft' | 'Published'
+  revision?: number
 }
 export type ShiftTemplate = {
   id: string
@@ -108,6 +118,7 @@ export type Notice = {
   detail: string
   date: string
   read: boolean
+  dueDate?: string
   employeeId?: string
 }
 export type Organization = {
@@ -155,11 +166,18 @@ export type ResourceMap = {
 export type Resource = keyof ResourceMap
 export type TenantData = { organization: Organization } & { [K in Resource]: ResourceMap[K][] }
 export type ListResult<T> = { items: T[]; total: number }
+export type WeeklySchedule = ListResult<Shift> & {
+  week: string
+  timezone: string
+  people: { id: string; name: string }[]
+  draftVersion: string
+}
 export type ListFilters = {
   q?: string
   status?: string
   department?: string
   date?: string
+  month?: string
   page?: number
   pageSize?: number
   sort?: 'name' | '-name'

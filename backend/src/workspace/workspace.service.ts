@@ -1,15 +1,13 @@
-import { randomBytes } from "node:crypto";
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-} from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import { AuthService } from "../auth/auth.service";
+import { Invitations } from "../auth/invitations";
 import { Database } from "../database/database";
+import { nextEmployeeCode } from "../employees/employee-code";
 import type { Prisma } from "../generated/prisma/client";
+import { shiftClock } from "../shifts/shift-time";
 import type { DepartmentInput, Onboarding } from "./workspace-input";
 
-export function businessDate(timezone: string) {
+export function businessDate(timezone: string, instant = new Date()) {
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",
@@ -17,7 +15,7 @@ export function businessDate(timezone: string) {
     day: "2-digit",
   });
   const parts = Object.fromEntries(
-    date.formatToParts().map((part) => [part.type, part.value]),
+    date.formatToParts(instant).map((part) => [part.type, part.value]),
   );
   return parts.year + "-" + parts.month + "-" + parts.day;
 }
@@ -38,6 +36,7 @@ export class WorkspaceService {
   constructor(
     private readonly db: Database,
     private readonly auth: AuthService,
+    private readonly invitations: Invitations,
   ) {}
 
   async member(
@@ -76,9 +75,10 @@ export class WorkspaceService {
   }
 
   async onboard(userId: string, organizationId: string, input: Onboarding) {
-    return this.db.$transaction(async (db) => {
+    const { session, invitation } = await this.db.$transaction(async (db) => {
       await this.member(db, userId, organizationId, true);
       const { department, holiday, inviteEmail, ...profile } = input;
+      let invitation;
       const { count } = await db.organization.updateMany({
         where: { id: organizationId, onboardedAt: null },
         data: { ...profile, onboardedAt: new Date() },
@@ -97,7 +97,7 @@ export class WorkspaceService {
           });
         }
         if (inviteEmail) {
-          await db.employee.create({
+          const employee = await db.employee.create({
             data: {
               organizationId,
               departmentId: firstDepartment.id,
@@ -105,10 +105,11 @@ export class WorkspaceService {
               email: inviteEmail,
               name: inviteEmail.split("@")[0],
               designation: "Team member",
-              code: "INV-" + randomBytes(5).toString("hex").toUpperCase(),
+              code: await nextEmployeeCode(db, organizationId),
               joined: dateOnly(businessDate(profile.timezone)),
             },
           });
+          invitation = await this.invitations.issue(db, employee, profile.name, userId);
         }
         await db.auditEvent.create({
           data: {
@@ -118,8 +119,12 @@ export class WorkspaceService {
           },
         });
       }
-      return { session: await this.auth.sessionFor(userId, db) };
+      return { session: await this.auth.sessionFor(userId, db), invitation };
     });
+    return {
+      session,
+      invitation: invitation && (await this.invitations.deliver(invitation)),
+    };
   }
 
   async organization(userId: string, organizationId: string) {
@@ -152,39 +157,61 @@ export class WorkspaceService {
 
   async summary(userId: string, organizationId: string) {
     const member = await this.ready(this.db, userId, organizationId);
-    const scoped =
-      member.role === "manager" ? { id: member.departmentId! } : {};
+    const scoped = member.role === "manager" ? { id: member.departmentId! } : {};
     const date = businessDate(member.organization.timezone);
-    const [details, calendar] = await this.db.$transaction([
-      this.db.department.findMany({
-        where: { organizationId, ...scoped },
-        orderBy: { name: "asc" },
-        select: {
-          name: true,
-          _count: { select: { employees: { where: { status: "Active" } } } },
-        },
-      }),
-      this.db.holiday.findMany({
-        where: { organizationId, date: { gte: dateOnly(date) } },
-        orderBy: { date: "asc" },
-        take: 5,
-      }),
-    ]);
+    const [details, calendar, present, shifts] = await this.db.$transaction(
+      [
+        this.db.department.findMany({
+          where: { organizationId, ...scoped },
+          orderBy: { name: "asc" },
+          select: {
+            name: true,
+            _count: { select: { employees: { where: { status: "Active" } } } },
+          },
+        }),
+        this.db.holiday.findMany({
+          where: { organizationId, date: { gte: dateOnly(date) } },
+          orderBy: { date: "asc" },
+          take: 5,
+        }),
+        this.db.attendanceRecord.count({
+          where: {
+            organizationId,
+            workDate: dateOnly(date),
+            employee: { status: "Active", departmentId: scoped.id },
+          },
+        }),
+        this.db.shiftAssignment.findMany({
+          where: {
+            organizationId,
+            workDate: dateOnly(date),
+            status: "Published",
+            employee: { status: "Active", departmentId: scoped.id },
+          },
+          include: { employee: { select: { name: true } } },
+          orderBy: [{ startMinute: "asc" }, { id: "asc" }],
+          take: 5,
+        }),
+      ],
+      { isolationLevel: "RepeatableRead" },
+    );
     const departments = details.map((row) => ({
       name: row.name,
       count: row._count.employees,
     }));
-    const people = departments.reduce(
-      (sum, department) => sum + department.count,
-      0,
-    );
+    const people = departments.reduce((sum, department) => sum + department.count, 0);
     return {
       date,
       people,
       departments,
-      current: { present: 0, absent: 0, leave: 0, unrecorded: people },
+      current: { present, absent: 0, leave: 0, unrecorded: people - present },
       week: [],
-      shifts: [],
+      shifts: shifts.map((shift) => ({
+        id: shift.id,
+        title: shift.title,
+        employee: shift.employee.name,
+        time: shiftClock(shift.startMinute) + "–" + shiftClock(shift.endMinute),
+      })),
       approvals: 0,
       activity: [],
       holidays: calendar.map((holiday) => ({
@@ -208,11 +235,7 @@ export class WorkspaceService {
     return { items, total: items.length };
   }
 
-  async addDepartment(
-    userId: string,
-    organizationId: string,
-    input: DepartmentInput,
-  ) {
+  async addDepartment(userId: string, organizationId: string, input: DepartmentInput) {
     return this.db.$transaction(async (db) => {
       await this.ready(db, userId, organizationId, true);
       const department = await db.department.create({

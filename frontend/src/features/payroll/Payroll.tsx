@@ -6,6 +6,7 @@ import {
   ActionLink,
   Empty,
   Feedback,
+  FileName,
   Modal,
   PageHeading,
   Panel,
@@ -245,7 +246,10 @@ export default function Payroll() {
                   {data.items.map((item) => (
                     <tr key={item.id}>
                       <td>{names.get(item.employeeId) ?? 'Employee'}</td>
-                      <td>{formatPeriod(item.period)}</td>
+                      <td>
+                        {formatPeriod(item.period)}
+                        <FileName name={'demo-payslip-' + item.period + '.csv'} />
+                      </td>
                       <td>{money(item.grossPaise)}</td>
                       <td>{money(item.deductionPaise)}</td>
                       <td>{money(item.grossPaise - item.deductionPaise)}</td>
